@@ -5,6 +5,7 @@ import KombatJSApp from "@unfocused/kombatjs/lib/index.js";
 import JSCalculator from "@unfocused/js-calculator";
 import TestApp from "../test-app";
 import TextDiff from '../text-diff';
+import ImageDiff from '../image-diff';
 
 const CONSTANT = {
   SPACING: 30
@@ -51,6 +52,12 @@ const apps = [
     // route: 'muck'
   },
   {
+    label: 'Image Diff',
+    description: 'Spot the difference.',
+    id: 'image-diff',
+    module: ImageDiff
+  },
+  {
     label: 'Text Diff',
     description: 'I don\'t see the difference.',
     id: 'text-diff',
@@ -87,6 +94,9 @@ const apps = [
     switch (id) {
       case 'text-diff':
         ReactDOM.render(<TextDiff />, this.el)
+        break;
+      case 'image-diff':
+        ReactDOM.render(<ImageDiff />, this.el)
         break;
         case 'js-calculator':
           this.subView = new module({
