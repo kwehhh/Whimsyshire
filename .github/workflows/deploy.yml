@@ -1,42 +1,50 @@
 #
-# Auto Deploy to VPS
+# Build in GitHub, then copy dist/ to nurvus.ai.
+#
+# Node 16: the GitHub dependencies (kombatjs, spawn, nurvus-ui) build
+# themselves on install and break on newer Node / OpenSSL.
+#
+# The deploy key (secret NURVUS_SSH_KEY) is locked on the server to rsync
+# into /var/www/html only (rrsync), so the target path is "./".
 #
 
 name: Build & Deploy
 
-# Controls when the workflow will run
 on:
-  # Triggers the workflow on push with following branch
   push:
     branches: [ master ]
+  workflow_dispatch:
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+concurrency:
+  group: deploy-nurvus-ai
+  cancel-in-progress: false
+
 jobs:
-  # This workflow contains a single job called "deploy"
   deploy:
-    # The type of runner that the job will run on
     runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - name: Deploy App
-        uses: appleboy/ssh-action@v0.1.4
-        with:
-          host: ${{ secrets.SSH_HOST }}
-          key: ${{ secrets.SSH_KEY }}
-          username: ${{ secrets.SSH_USERNAME }}
-          script: |
-            # DOWNLOAD AND INSTALL APP
-            cd /home/apps # go to app dir
-            rm -rf Whimsyshire/ # wipe out app for fresh build
-            git clone https://github.com/UnfocusedDrive/Whimsyshire.git # get latest
-            cd Whimsyshire # go to app dir
-            npm install # get latest packages
-            npm run build # build app
+      - name: Checkout
+        uses: actions/checkout@v4
 
-            # MOVE APP TO STAGING WWW
-            rm -rf /var/www/unstable.memoryleak.ai/whimsyshire/ # remove dir
-            mkdir /var/www/unstable.memoryleak.ai/whimsyshire/ # rebuild dir
-            sudo mv -i dist/* /var/www/unstable.memoryleak.ai/whimsyshire/ # move build to serve dir
-            echo 'Successfully deployed to unstable.memoryleak.ai/whimsyshire/'
+      - name: Node 16
+        uses: actions/setup-node@v4
+        with:
+          node-version: 16
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Build
+        run: npm run build
+
+      - name: Deploy to nurvus.ai (rsync as jcage)
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.NURVUS_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          rsync -rlz --delete \
+            --exclude='.well-known' --exclude='index.nginx-debian.html' \
+            -e "ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+            dist/ "${{ secrets.NURVUS_SSH_USER }}@${{ secrets.NURVUS_SSH_HOST }}:./"
+          echo "Deployed Whimsyshire to https://nurvus.ai/"
