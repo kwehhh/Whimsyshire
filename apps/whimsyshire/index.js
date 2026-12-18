@@ -2,7 +2,9 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import Spawn, { Mount, Respawn } from "@unfocused/spawn";
 import KombatJSApp from "@unfocused/kombatjs/lib/index.js";
-import JSCalculator from "@unfocused/js-calculator";
+// NOTE: `@unfocused/js-calculator` is a git dependency that doesn't ship built `lib/` output.
+// Importing the source entry keeps local builds working.
+import JSCalculator from "@unfocused/js-calculator/src/App.js";
 import TestApp from "../test-app";
 import TextDiff from '../text-diff';
 import ImageDiff from '../image-diff';
