@@ -11,7 +11,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
  *  - Highlight: every pixel that changed in pink, over a faint grey Before.
  *  - Difference: the Difference blend, as in imageslicer (John, 17 Dec 2026): a pixel that didn't change is black,
  *    a changed one shows how far each colour moved.
- * Both measuring modes show how many pixels changed, and a dashed box around all of them. Boost brightens the
+ * Both measuring modes show how many pixels changed, and a dashed box around all of them. Brighten changes turns up the
  * changes (Auto: the biggest change at full strength), so a one-shade change can be seen.
  * Drop two files, pick them one by one, or pick a sheet folder (with before/ and after/ inside) and choose a pair.
  * Nothing leaves the browser: the files are read here and never sent anywhere.
@@ -246,8 +246,8 @@ export default function ImageDiff() {
         { mode === 'slide' ? <label style={ { display: 'flex', gap: 8, alignItems: 'center' } }>Divider <input type="range" min="0" max="100" step="0.1" value={ split } onChange={ (e) => setSplit(Number(e.target.value)) } /> { Math.round(split) }%</label> : null }
         { mode === 'fade' ? <label style={ { display: 'flex', gap: 8, alignItems: 'center' } }>After <input type="range" min="0" max="100" value={ fade } onChange={ (e) => setFade(Number(e.target.value)) } /> { fade }%</label> : null }
         { measuring ? (
-          <div style={ { display: 'flex', gap: 8, alignItems: 'center' } }>
-            <label htmlFor="image-diff-boost">Boost</label>
+          <div style={ { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } }>
+            <label htmlFor="image-diff-boost" style={ { whiteSpace: 'nowrap' } }>Brighten changes</label>
             <Button on={ boost === 'auto' } aria-pressed={ boost === 'auto' } title="The biggest change at full strength" onClick={ () => setBoost(boost === 'auto' ? gain : 'auto') }>Auto</Button>
             <input
               id="image-diff-boost"
@@ -259,6 +259,7 @@ export default function ImageDiff() {
               onChange={ (e) => setBoost(STEPS[Number(e.target.value)]) }
             />
             <span style={ { minWidth: 36 } }>×{ gain }</span>
+            <span style={ { color: C.muted, fontSize: 12, whiteSpace: 'nowrap' } }>×1 = real size</span>
           </div>
         ) : null }
         <div role="group" aria-label="Zoom" style={ { display: 'flex', gap: 4, marginLeft: 'auto' } }>
