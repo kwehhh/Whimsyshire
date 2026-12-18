@@ -5,15 +5,25 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
  * between two images on top of each other? ... where I can test your before and after text color change... image
  * slicer kind of does this if you need a reference".
  *
- * Two pictures on top of each other, compared three ways:
+ * Two pictures on top of each other, compared four ways:
  *  - Slide: drag the divider; Before on the left, After on the right.
  *  - Fade: After over Before at any opacity.
- *  - Difference: every pixel that changed, boosted so a one-shade change shows, with how many changed and where.
+ *  - Highlight: every pixel that changed in pink, over a faint grey Before.
+ *  - Difference: the Difference blend, as in imageslicer (John, 17 Dec 2026): a pixel that didn't change is black,
+ *    a changed one shows how far each colour moved.
+ * Both measuring modes show how many pixels changed, and a dashed box around all of them. Boost brightens the
+ * changes (Auto: the biggest change at full strength), so a one-shade change can be seen.
  * Drop two files, pick them one by one, or pick a sheet folder (with before/ and after/ inside) and choose a pair.
  * Nothing leaves the browser: the files are read here and never sent anywhere.
  */
 
-const MODES = [['slide', 'Slide'], ['fade', 'Fade'], ['difference', 'Difference']];
+const MODES = [['slide', 'Slide'], ['fade', 'Fade'], ['highlight', 'Highlight'], ['difference', 'Difference']];
+const MEASURES = ['highlight', 'difference'];
+const STEPS = [1, 2, 4, 8, 16, 32, 64, 128, 255];
+const HOW = {
+  highlight: 'Changed pixels in pink over a faint grey Before: the stronger the pink, the bigger the change.',
+  difference: 'As in imageslicer: a pixel that didn’t change is black; a changed one shows how far each colour moved (at ×1, exactly that far).',
+};
 const ZOOMS = [['fit', 'Fit'], [1, '100%'], [2, '200%'], [4, '400%']];
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
 
@@ -40,26 +50,29 @@ function pairsFrom(files) {
   return [...before.keys()].filter((k) => after.has(k)).sort().map((k) => ({ key: k, before: before.get(k), after: after.get(k) }));
 }
 
-// The difference, measured once per pair: the largest channel change per pixel ("changed" is any change at all).
+// The difference, measured once per pair: how far each colour moved per pixel, and the largest of those ("changed" is any change at all).
 function compare(a, b) {
   const w = Math.max(a.w, b.w); const h = Math.max(a.h, b.h);
   const draw = (x) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(x.img, 0, 0); return g.getImageData(0, 0, w, h).data; };
   const pa = draw(a); const pb = draw(b);
-  const d = new Uint8Array(w * h); const grey = new Uint8Array(w * h);
+  const d = new Uint8Array(w * h); const grey = new Uint8Array(w * h); const rgb = new Uint8Array(w * h * 3);
   let changed = 0; let most = 0; let x0 = w; let y0 = h; let x1 = -1; let y1 = -1;
   for (let i = 0, p = 0; i < pa.length; i += 4, p += 1) {
-    const v = Math.max(Math.abs(pa[i] - pb[i]), Math.abs(pa[i + 1] - pb[i + 1]), Math.abs(pa[i + 2] - pb[i + 2]), Math.abs(pa[i + 3] - pb[i + 3]));
-    d[p] = v; grey[p] = 0.3 * pa[i] + 0.59 * pa[i + 1] + 0.11 * pa[i + 2];
+    // A change in transparency alone counts on every colour, so it isn't black in Difference.
+    const da = Math.abs(pa[i + 3] - pb[i + 3]);
+    const dr = Math.max(da, Math.abs(pa[i] - pb[i])); const dg = Math.max(da, Math.abs(pa[i + 1] - pb[i + 1])); const db = Math.max(da, Math.abs(pa[i + 2] - pb[i + 2]));
+    const v = Math.max(dr, dg, db);
+    d[p] = v; rgb[p * 3] = dr; rgb[p * 3 + 1] = dg; rgb[p * 3 + 2] = db; grey[p] = 0.3 * pa[i] + 0.59 * pa[i + 1] + 0.11 * pa[i + 2];
     if (v > 0) {
       changed += 1; if (v > most) most = v;
       const x = p % w; const y = (p - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
   }
-  return { d, grey, w, h, changed, total: w * h, most, box: x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } };
+  return { d, rgb, grey, w, h, changed, total: w * h, most, box: x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } };
 }
 
-// Painted for the boost: a change of 1 at ×64 is as bright as a change of 64; unchanged pixels are Before, grey and faint.
-function paint(base, gain) {
+// Highlight, painted for the boost: a change of 1 at ×64 is as strong as a change of 64; unchanged pixels are Before, grey and faint.
+function paintHighlight(base, gain) {
   const out = new ImageData(base.w, base.h); const o = out.data;
   for (let p = 0, i = 0; p < base.d.length; p += 1, i += 4) {
     const v = base.d[p];
@@ -70,6 +83,18 @@ function paint(base, gain) {
   }
   return out;
 }
+
+// Difference: |After − Before| on each colour, times the boost (×1 is the plain blend), on solid black.
+function paintDifference(base, gain) {
+  const out = new ImageData(base.w, base.h); const o = out.data; const c = base.rgb;
+  for (let p = 0, i = 0, j = 0; p < base.d.length; p += 1, i += 4, j += 3) {
+    o[i] = Math.min(255, c[j] * gain); o[i + 1] = Math.min(255, c[j + 1] * gain); o[i + 2] = Math.min(255, c[j + 2] * gain); o[i + 3] = 255;
+  }
+  return out;
+}
+
+// Auto: the biggest change at full strength (a change of 1 becomes ×255, a change of 20 becomes ×12).
+const autoGain = (diff) => (diff && diff.most ? Math.max(1, Math.floor(255 / diff.most)) : 1);
 
 function Button({ on, children, ...rest }) {
   return (
@@ -110,7 +135,7 @@ export default function ImageDiff() {
   const [mode, setMode] = useState('slide');
   const [split, setSplit] = useState(50);
   const [fade, setFade] = useState(50);
-  const [gain, setGain] = useState(8);
+  const [boost, setBoost] = useState('auto');
   const [zoom, setZoom] = useState('fit');
   const [pairs, setPairs] = useState([]);
   const [pairKey, setPairKey] = useState('');
@@ -141,17 +166,21 @@ export default function ImageDiff() {
   }, [load]);
 
   const both = before && after;
-  const diff = useMemo(() => (both && mode === 'difference' ? compare(before, after) : null), [both, before, after, mode]);
+  const measuring = MEASURES.includes(mode);
+  // Measured once per pair, kept while switching between Highlight and Difference.
+  const diff = useMemo(() => (both && measuring ? compare(before, after) : null), [both, before, after, measuring]);
+  const gain = boost === 'auto' ? autoGain(diff) : boost;
   useEffect(() => {
     if (!diff || !canvas.current) return;
-    const c = canvas.current; c.width = diff.w; c.height = diff.h; c.getContext('2d').putImageData(paint(diff, gain), 0, 0);
-  }, [diff, gain]);
+    const c = canvas.current; c.width = diff.w; c.height = diff.h;
+    c.getContext('2d').putImageData(mode === 'difference' ? paintDifference(diff, gain) : paintHighlight(diff, gain), 0, 0);
+  }, [diff, gain, mode]);
 
-  // Keys: 1 2 3 the modes; ← → move the divider (Slide) or the fade (Fade); [ ] the pair before and after this one.
+  // Keys: 1 2 3 4 the modes; ← → move the divider (Slide) or the fade (Fade); [ ] the pair before and after this one.
   useEffect(() => {
     const onKey = (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-      if (['1', '2', '3'].includes(e.key)) setMode(MODES[Number(e.key) - 1][0]);
+      if (['1', '2', '3', '4'].includes(e.key)) setMode(MODES[Number(e.key) - 1][0]);
       const step = e.shiftKey ? 10 : 1;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const d = e.key === 'ArrowLeft' ? -step : step;
@@ -216,7 +245,22 @@ export default function ImageDiff() {
         </div>
         { mode === 'slide' ? <label style={ { display: 'flex', gap: 8, alignItems: 'center' } }>Divider <input type="range" min="0" max="100" step="0.1" value={ split } onChange={ (e) => setSplit(Number(e.target.value)) } /> { Math.round(split) }%</label> : null }
         { mode === 'fade' ? <label style={ { display: 'flex', gap: 8, alignItems: 'center' } }>After <input type="range" min="0" max="100" value={ fade } onChange={ (e) => setFade(Number(e.target.value)) } /> { fade }%</label> : null }
-        { mode === 'difference' ? <label style={ { display: 'flex', gap: 8, alignItems: 'center' } }>Boost <input type="range" min="1" max="64" value={ gain } onChange={ (e) => setGain(Number(e.target.value)) } /> ×{ gain }</label> : null }
+        { measuring ? (
+          <div style={ { display: 'flex', gap: 8, alignItems: 'center' } }>
+            <label htmlFor="image-diff-boost">Boost</label>
+            <Button on={ boost === 'auto' } aria-pressed={ boost === 'auto' } title="The biggest change at full strength" onClick={ () => setBoost(boost === 'auto' ? gain : 'auto') }>Auto</Button>
+            <input
+              id="image-diff-boost"
+              type="range"
+              min="0"
+              max={ STEPS.length - 1 }
+              value={ STEPS.reduce((best, s, i) => (Math.abs(s - gain) < Math.abs(STEPS[best] - gain) ? i : best), 0) }
+              aria-valuetext={ `×${gain}` }
+              onChange={ (e) => setBoost(STEPS[Number(e.target.value)]) }
+            />
+            <span style={ { minWidth: 36 } }>×{ gain }</span>
+          </div>
+        ) : null }
         <div role="group" aria-label="Zoom" style={ { display: 'flex', gap: 4, marginLeft: 'auto' } }>
           { ZOOMS.map(([id, label]) => <Button key={ label } on={ zoom === id } aria-pressed={ zoom === id } onClick={ () => setZoom(id) }>{ label }</Button>) }
         </div>
@@ -229,7 +273,8 @@ export default function ImageDiff() {
         <div style={ { marginTop: 8 } } aria-live="polite">
           { diff.changed === 0
             ? <b style={ { color: C.accent } }>Identical: not one pixel changed.</b>
-            : <span><b>{ diff.changed.toLocaleString() }</b> of { diff.total.toLocaleString() } pixels changed ({ ((diff.changed / diff.total) * 100).toFixed(diff.changed / diff.total < 0.001 ? 4 : 2) }%), by up to { diff.most } of 255; all inside { diff.box.w } × { diff.box.h } at { diff.box.x }, { diff.box.y } (the dashed box).</span> }
+            : <span><b>{ diff.changed.toLocaleString() }</b> of { diff.total.toLocaleString() } pixels changed ({ ((diff.changed / diff.total) * 100).toFixed(diff.changed / diff.total < 0.001 ? 4 : 2) }%), by up to { diff.most } of 255. The dashed box is the smallest area that holds every change: { diff.box.w } × { diff.box.h } at { diff.box.x }, { diff.box.y }.</span> }
+          <div style={ { color: C.muted, marginTop: 4 } }>{ HOW[mode] }</div>
         </div>
       ) : null }
 
@@ -245,9 +290,9 @@ export default function ImageDiff() {
             onPointerMove={ (e) => { if (dragging.current) moveSplit(e); } }
             onPointerUp={ () => { dragging.current = false; } }
           >
-            { mode === 'difference' ? (
+            { measuring ? (
               <>
-                { layer(before, { opacity: 0.25 }) }
+                { mode === 'highlight' ? layer(before, { opacity: 0.25 }) : null }
                 <canvas ref={ canvas } style={ { position: 'absolute', inset: 0, width: '100%', height: '100%', imageRendering: zoom !== 'fit' && zoom >= 2 ? 'pixelated' : 'auto' } } />
                 { diff && diff.box ? <div style={ { position: 'absolute', left: `${(diff.box.x / w) * 100}%`, top: `${(diff.box.y / h) * 100}%`, width: `${(diff.box.w / w) * 100}%`, height: `${(diff.box.h / h) * 100}%`, outline: '2px dashed #ff00c8', outlineOffset: 2, pointerEvents: 'none' } } /> : null }
               </>
@@ -266,7 +311,7 @@ export default function ImageDiff() {
           </div>
         ) }
       </div>
-      <div style={ { marginTop: 8, color: C.muted, fontSize: 12 } }>Keys: 1 Slide · 2 Fade · 3 Difference · ← → move (Shift: by 10) · [ ] the pair before or after this one</div>
+      <div style={ { marginTop: 8, color: C.muted, fontSize: 12 } }>Keys: 1 Slide · 2 Fade · 3 Highlight · 4 Difference · ← → move (Shift: by 10) · [ ] the pair before or after this one</div>
     </div>
   );
 }
