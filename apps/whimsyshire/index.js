@@ -8,6 +8,7 @@ import JSCalculator from "@unfocused/js-calculator/src/App.js";
 import TestApp from "../test-app";
 import TextDiff from '../text-diff';
 import ImageDiff from '../image-diff';
+import ImageDiffNurvus from '../image-diff-nurvus';
 
 const CONSTANT = {
   SPACING: 30
@@ -56,6 +57,12 @@ const apps = [
   {
     label: 'Image Diff',
     description: 'Spot the difference.',
+    id: 'image-diff-nurvus',
+    module: ImageDiffNurvus
+  },
+  {
+    label: 'Image Diff (React)',
+    description: 'The first one, in React.',
     id: 'image-diff',
     module: ImageDiff
   },
@@ -77,6 +84,13 @@ const apps = [
     this.insertHelmet();
     this.cards = this.renderAppCards();
     this.el = this.render();
+    // ?set=<folder>: straight into Image Diff with that set of pairs loaded (19 Dec 2026): the NURVUS one, or the first
+    // (React) one with &app=react.
+    const query = new URLSearchParams(window.location.search);
+    if (query.get('set')) {
+      const react = query.get('app') === 'react';
+      setTimeout(() => this.handleLaunchApp(react ? { id: 'image-diff' } : { id: 'image-diff-nurvus', module: ImageDiffNurvus }), 0);
+    }
     this.subView = null;
 
     // Card Load animation (staggered)

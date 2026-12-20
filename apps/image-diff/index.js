@@ -165,6 +165,21 @@ export default function ImageDiff() {
     setPairKey(key); load(p.before, setBefore); load(p.after, setAfter);
   }, [load]);
 
+  // A ready-made set (19 Dec 2026, John: "unless you preupload them up on the diff generator page"): ?set=<folder> opens
+  // <folder>/set.json, { title, pairs: [{ key, title, note, before, after }] }, its pictures fetched from the same folder.
+  // The note says what changed and where to look. Plain promises (no async/await): see load above.
+  const [setInfo, setSetInfo] = useState(null);
+  useEffect(() => {
+    const where = new URLSearchParams(window.location.search).get('set');
+    if (!where) return;
+    const base = where.replace(/\/?$/, '/');
+    const file = (name) => fetch(base + name).then((r) => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.blob(); }).then((b) => new File([b], name, { type: b.type }));
+    fetch(base + 'set.json').then((r) => r.json()).then((set) => Promise.all(set.pairs.map((p) => Promise.all([file(p.before), file(p.after)]).then(([b, a]) => ({ ...p, before: b, after: a })))).then((found) => {
+      setSetInfo(set); setPairs(found); if (found.length) openPair(found, found[0].key);
+    })).catch((e) => setError(`Couldn’t open the set ${where}: ${e.message}`));
+  }, [openPair]);
+  const shown = pairs.find((p) => p.key === pairKey);
+
   const both = before && after;
   const measuring = MEASURES.includes(mode);
   // Measured once per pair, kept while switching between Highlight and Difference.
@@ -230,14 +245,21 @@ export default function ImageDiff() {
             } }
           />
           { pairs.length ? (
-            <select value={ pairKey } onChange={ (e) => openPair(pairs, e.target.value) } style={ { font: 'inherit', padding: 6, borderRadius: 6, maxWidth: 280 } } aria-label="Pair">
+            <select value={ pairKey } onChange={ (e) => openPair(pairs, e.target.value) } style={ { font: 'inherit', padding: 6, borderRadius: 6, maxWidth: 520 } } aria-label="Pair">
               { pairKey ? null : <option value="" disabled>Your own pictures</option> }
-              { pairs.map((p) => <option key={ p.key } value={ p.key }>{ p.key }</option>) }
+              { pairs.map((p) => <option key={ p.key } value={ p.key }>{ p.title || p.key }</option>) }
             </select>
           ) : null }
         </div>
       </div>
       { error ? <div role="alert" style={ { marginTop: 8, color: '#ffd166' } }>{ error }</div> : null }
+      { setInfo ? (
+        <div style={ { marginTop: 12, padding: 12, borderRadius: 10, background: C.panel, borderLeft: `4px solid ${C.accent}` } }>
+          <div style={ { color: C.muted, fontSize: 12 } }>{ setInfo.title } · pair { pairs.findIndex((p) => p.key === pairKey) + 1 } of { pairs.length } · [ and ] for the others</div>
+          { shown ? <div style={ { marginTop: 4, fontSize: 16, fontWeight: 600 } }>{ shown.title }</div> : null }
+          { shown && shown.note ? <div style={ { marginTop: 4, lineHeight: 1.5 } }>{ shown.note }</div> : null }
+        </div>
+      ) : null }
 
       <div style={ { display: 'flex', gap: 16, marginTop: 16, alignItems: 'center', flexWrap: 'wrap' } }>
         <div role="group" aria-label="Mode" style={ { display: 'flex', gap: 4 } }>

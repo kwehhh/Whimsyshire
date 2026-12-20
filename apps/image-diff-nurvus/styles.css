@@ -1,0 +1,93 @@
+/* Image Diff (NURVUS): the page round the viewer, in the theme's roles only (never a raw colour but the pink of a change,
+   which is the app's own and the same in every theme). Spacing on NURVUS's scale. */
+.idn {
+  position: relative;
+  z-index: 1; /* above Kombat JS's grey layer, which covers Whimsyshire's page and would take the clicks */
+  box-sizing: border-box;
+  max-width: 1200px;
+  margin: 16px auto;
+  padding: 24px;
+  border-radius: 12px;
+  background: var(--nv-bg);
+  color: var(--nv-text);
+  font-family: var(--nv-font-family, Inter, system-ui, sans-serif);
+}
+
+.idn-page { display: flex; flex-direction: column; gap: 24px; }
+.idn-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.idn-head p { margin: 4px 0 0; }
+
+.idn-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+
+.idn-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* The pairs: a gallery of cards, Before and After side by side. */
+.idn-gallery-wrap { display: flex; flex-direction: column; gap: 12px; }
+.idn-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.idn-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--nv-border);
+  border-radius: 12px;
+  background: var(--nv-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.idn-card:hover { background: var(--nv-surface-hover, var(--nv-surface)); border-color: var(--nv-border-strong); }
+.idn-card:focus-visible { outline: 2px solid var(--nv-accent); outline-offset: 2px; }
+/* Nested in the card's 12 with 8 between: 12 − 8 = 4 (Foundations › Corners). */
+.idn-card-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.idn-card-pics img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: top left; border-radius: 4px; background: var(--nv-bg-alt, var(--nv-bg)); }
+.idn-card-title { padding: 0 4px; font-weight: 600; font-size: 14px; line-height: 20px; }
+.idn-card-note { padding: 0 4px 4px; color: var(--nv-text-muted); font-size: 13px; line-height: 20px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.idn-keys { margin: 0; }
+
+/* The layers on the photo (ImageViewer's: they fill the photo's box and zoom with it). */
+.idn-after { position: absolute; left: 0; top: 0; height: auto; user-select: none; }
+.idn-canvas { position: absolute; left: 0; top: 0; }
+.idn-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: calc(2px / var(--nurvus-image-viewer-scale, 1));
+  transform: translateX(-50%);
+  background: var(--nv-accent);
+  box-shadow: 0 0 0 calc(1px / var(--nurvus-image-viewer-scale, 1)) var(--nv-bg);
+}
+.idn-tag {
+  position: absolute;
+  border-radius: 4px;
+  background: var(--nv-bg);
+  color: var(--nv-text);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.idn-box { position: absolute; outline: 2px dashed rgb(255 0 200); pointer-events: none; }
+
+/* Its controls row: the stats take a line of their own. */
+.idn-brighten { display: flex; align-items: flex-end; gap: 8px; flex: 1 1 16rem; max-width: 360px; }
+.idn-brighten > :first-child { flex: 1 1 auto; }
+.idn-on { box-shadow: inset 0 0 0 1px var(--nv-accent); }
+.idn-stats { flex: 1 1 100%; margin: 0; }
+
+/* A slot: its picture (or an empty frame), its name, and Choose. */
+.idn-slot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px dashed var(--nv-border-strong);
+  border-radius: 12px;
+  background: var(--nv-surface);
+}
+.idn-slot-pic { flex: none; width: 64px; height: 48px; margin: 0; border-radius: 4px; object-fit: contain; background: var(--nv-bg); }
+.idn-slot-empty { border: 1px solid var(--nv-border); box-sizing: border-box; }
+.idn-slot-words { flex: 1 1 auto; min-width: 0; }
+.idn-slot-words p { margin: 0; }
+.idn-slot-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
