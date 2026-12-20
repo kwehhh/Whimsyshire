@@ -1,0 +1,173 @@
+/* Image Diff: NURVUS's ImageViewer, full screen, in Tokyo Neon. The theme's roles only (never a raw colour but the pink
+   of a change, the app's own). Spacing on NURVUS's scale; corners nested = outer − gap (Foundations › Corners). */
+.idf {
+  position: relative;
+  z-index: 1; /* above Kombat JS's grey layer, which covers Whimsyshire's page and would take the clicks */
+  color: var(--nv-text);
+  font-family: var(--nv-font-sans, 'Inter Variable', Inter, system-ui, sans-serif);
+}
+.idf p { margin: 0; }
+
+/* The panel beside the photo (the viewer's aside: 320 wide, 24 inside, so 272 for these). */
+.idf-aside { display: flex; flex-direction: column; gap: 20px; }
+.idf-compare { display: flex; flex-direction: column; gap: 12px; }
+.idf-stats { line-height: 20px; }
+/* The four modes on one line in 272 (12 each side of a mode would wrap Difference). */
+.idf-aside .nurvus.segmented-control { display: flex; flex-wrap: nowrap; }
+.idf-aside .nurvus.segmented-control > * { flex: 1 1 auto; padding-left: 8px; padding-right: 8px; }
+
+/* Before and After, stacked, and Open a Sheet Folder. */
+.idf-slots { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.idf-slots > .nurvus.button { width: 100%; }
+.idf-slot-zone { align-self: stretch; min-width: 0; }
+.idf-slot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 1px dashed var(--nv-border-strong);
+  border-radius: 8px;
+  background: var(--nv-surface);
+}
+.idf-slot-pic { flex: none; width: 56px; height: 42px; margin: 0; border-radius: 4px; object-fit: contain; background: var(--nv-bg); }
+.idf-slot-empty { box-sizing: border-box; border: 1px solid var(--nv-border); }
+.idf-slot-words { flex: 1 1 auto; min-width: 0; }
+.idf-slot-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The set's title, the pair's title and note. */
+.idf-about {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--nv-border);
+  border-left: 4px solid var(--nv-accent);
+  border-radius: 8px;
+  background: var(--nv-bg-alt);
+}
+.idf-about-title { font-size: 15px; line-height: 22px; }
+
+.idf-brighten { display: flex; align-items: flex-end; gap: 8px; }
+.idf-brighten > :first-child { flex: 1 1 auto; min-width: 8rem; }
+.idf-on { box-shadow: inset 0 0 0 1px var(--nv-accent); }
+
+/* Under 60rem: the controls in the viewer's bar; Pictures… opens the slots under them. */
+.image-viewer-controls .idf-stats { flex: 1 1 100%; }
+.idf-bar-box { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; }
+
+/* The layers on the photo: they zoom and move with it. What should stay its own size at any zoom (the divider, the
+   dashed box) is drawn in .idf-real: the layer's box at real size, the fit's scale undone. (Sizes divided by the scale,
+   calc(2px / var(--nurvus-image-viewer-scale)), round up to a whole pixel under 1 and are then zoomed: a 2px line drew
+   12px wide at 800%.) */
+.idf-real {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(100% * var(--nurvus-image-viewer-scale, 1));
+  height: calc(100% * var(--nurvus-image-viewer-scale, 1));
+  transform: scale(calc(1 / var(--nurvus-image-viewer-scale, 1)));
+  transform-origin: 0 0;
+}
+.image-viewer-layers > .idf-divider { position: absolute; top: 0; bottom: 0; width: 0; }
+.idf-divider .idf-real { width: 0; }
+.idf-line { position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: var(--nv-accent); box-shadow: 0 0 0 1px var(--nv-bg); }
+.idf-tag {
+  position: absolute;
+  top: 8px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--nv-bg);
+  color: var(--nv-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.idf-tag-before { right: 8px; }
+.idf-tag-after { left: 8px; }
+/* The grab area: 32 wide, the whole height; a grip in the middle says it moves. */
+.idf-grab {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -16px;
+  width: 32px;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ew-resize;
+  z-index: 1; /* its grip over the line */
+}
+.idf-grip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--nv-bg);
+  border-radius: 50%;
+  background: var(--nv-accent);
+  color: var(--nv-on-accent, #fff);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+}
+.image-viewer-layers > .idf-box-at { position: absolute; pointer-events: none; }
+.idf-box { outline: 2px dashed rgb(255 0 200); outline-offset: 2px; }
+
+/* No pictures yet: the photo's place is a blank the shape of the room; this layer covers it at real size (undoing the
+   fit's scale) and takes presses, which the photo's layers otherwise let through. */
+.image-viewer-layers > .idf-empty-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(100% * var(--nurvus-image-viewer-scale, 1));
+  height: calc(100% * var(--nurvus-image-viewer-scale, 1));
+  transform: scale(calc(1 / var(--nurvus-image-viewer-scale, 1)));
+  transform-origin: 0 0;
+  box-sizing: border-box;
+  padding: 24px;
+  pointer-events: auto;
+  cursor: default;
+}
+.idf-empty-zone { height: 100%; }
+.idf-empty {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  padding: 24px;
+  border: 1px dashed var(--nv-border-strong);
+  border-radius: 12px;
+  text-align: center;
+}
+.idf-empty > p { max-width: 32rem; line-height: 22px; }
+.idf-empty-title { margin: 0; }
+.idf-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+/* Nothing to count, zoom or page through yet: the bar keeps ? and ×. */
+.idf-viewer-empty .image-viewer-count,
+.idf-viewer-empty .image-viewer-strip,
+.idf-viewer-empty .image-viewer-tools > :not(:nth-last-child(-n+2)) { display: none; }
+/* Pictures… open on a narrow window: the bar is tall, so the arrows (centred on the window) would sit on it; the strip
+   still pages. */
+.idf-pictures-open .image-viewer-previous,
+.idf-pictures-open .image-viewer-next { display: none; }
+
+/* At 200% and up: the pixels as squares (see data-crisp in index.js). */
+.idf[data-crisp] .image-viewer-image,
+.idf[data-crisp] .idf-after,
+.idf[data-crisp] .idf-canvas { image-rendering: pixelated; }
+
+/* A see-through picture over a checkerboard, as in the first Image Diff, so its clear parts read as clear. */
+.idf .image-viewer:not(.idf-viewer-empty) .image-viewer-picture {
+  background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / calc(16px / var(--nurvus-image-viewer-scale, 1)) calc(16px / var(--nurvus-image-viewer-scale, 1));
+}

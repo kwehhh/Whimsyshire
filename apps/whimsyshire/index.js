@@ -8,7 +8,6 @@ import JSCalculator from "@unfocused/js-calculator/src/App.js";
 import TestApp from "../test-app";
 import TextDiff from '../text-diff';
 import ImageDiff from '../image-diff';
-import ImageDiffNurvus from '../image-diff-nurvus';
 
 const CONSTANT = {
   SPACING: 30
@@ -54,17 +53,11 @@ const apps = [
     // path: `${APP_PATH}muck/index.js`,
     // route: 'muck'
   },
+  // React + NURVUS (Tokyo Neon), full screen; × or Esc comes back here.
   {
     label: 'Image Diff',
     description: 'Spot the difference.',
-    id: 'image-diff-nurvus',
-    module: ImageDiffNurvus
-  },
-  {
-    label: 'Image Diff (React)',
-    description: 'The first one, in React.',
-    id: 'image-diff',
-    module: ImageDiff
+    id: 'image-diff'
   },
   {
     label: 'Text Diff',
@@ -84,24 +77,36 @@ const apps = [
     this.insertHelmet();
     this.cards = this.renderAppCards();
     this.el = this.render();
-    // ?set=<folder>: straight into Image Diff with that set of pairs loaded (19 Dec 2026): the NURVUS one, or the first
-    // (React) one with &app=react.
-    const query = new URLSearchParams(window.location.search);
-    if (query.get('set')) {
-      const react = query.get('app') === 'react';
-      setTimeout(() => this.handleLaunchApp(react ? { id: 'image-diff' } : { id: 'image-diff-nurvus', module: ImageDiffNurvus }), 0);
-    }
+    // ?set=<folder>: straight into Image Diff with that set of pairs loaded (19 Dec 2026).
+    if (new URLSearchParams(window.location.search).get('set')) setTimeout(() => this.handleLaunchApp({ id: 'image-diff' }), 0);
     this.subView = null;
+    this.animateCards();
 
-    // Card Load animation (staggered)
+    return this;
+  }
+
+  // Card Load animation (staggered)
+  animateCards() {
     this.cards.forEach((card, i) => {
       setTimeout(() => {
         card.style.opacity = 1;
         card.style.top = 0;
       }, 100 * i);
     });
+  }
 
-    return this;
+  // Back to the cards from an app that can close (Image Diff's × and Esc), and the ?set= it came in on forgotten, so a
+  // reload shows the cards too.
+  closeApp = () => {
+    ReactDOM.unmountComponentAtNode(this.el);
+    this.subView = null;
+    this.cards = this.renderAppCards();
+    this.el = Respawn(this.el, this.render());
+    this.animateCards();
+    const url = new URL(window.location.href);
+    url.searchParams.delete('set');
+    url.searchParams.delete('app');
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
   }
 
   handleLaunchApp = (props) => {
@@ -112,7 +117,7 @@ const apps = [
         ReactDOM.render(<TextDiff />, this.el)
         break;
       case 'image-diff':
-        ReactDOM.render(<ImageDiff />, this.el)
+        ReactDOM.render(<ImageDiff onClose={ this.closeApp } />, this.el)
         break;
         case 'js-calculator':
           this.subView = new module({

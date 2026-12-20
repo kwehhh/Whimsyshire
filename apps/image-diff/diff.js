@@ -1,0 +1,100 @@
+/**
+ * Image Diff's pictures and the difference between them: read, paired from a sheet folder, measured, painted. Nothing
+ * here leaves the browser. Plain promises (no async/await): Whimsyshire's Babel would need regeneratorRuntime.
+ */
+
+export const MODES = [
+  { value: 'slide', label: 'Slide' },
+  { value: 'fade', label: 'Fade' },
+  { value: 'highlight', label: 'Highlight' },
+  { value: 'difference', label: 'Difference' },
+];
+export const MEASURES = ['highlight', 'difference'];
+export const STEPS = [1, 2, 4, 8, 16, 32, 64, 128, 255];
+export const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
+const CHANGED = [255, 0, 200];
+
+/** A picture at `url`, decoded: { url, img, w, h, name }. */
+export function decode(url, name) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve({ url, img, w: img.naturalWidth, h: img.naturalHeight, name: name || url.split('/').pop() });
+    img.onerror = () => reject(new Error(`${name || 'that file'} is not a picture this browser can read`));
+    img.src = url;
+  });
+}
+
+/** Two files at once: one named with "before" is Before, one with "after" is After; else the first by name is Before. */
+export function beforeFirst(files) {
+  const rank = (f) => (/before/i.test(f.name) ? 0 : /after/i.test(f.name) ? 2 : 1);
+  return [...files].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+}
+
+/** Pairs from a folder: before/x.png with after/x.png (any depth: the last "before" or "after" folder in the path). */
+export function pairsFrom(files) {
+  const side = (f) => {
+    const parts = (f.webkitRelativePath || f.name).split('/');
+    const low = parts.map((p) => p.toLowerCase());
+    const i = low.lastIndexOf('before'); const j = low.lastIndexOf('after');
+    if (i > j) return ['before', parts.slice(i + 1).join('/')];
+    return j > -1 ? ['after', parts.slice(j + 1).join('/')] : [null, null];
+  };
+  const before = new Map(); const after = new Map();
+  [...files].filter((f) => IMAGE.test(f.name)).forEach((f) => { const [s, key] = side(f); if (s === 'before') before.set(key, f); if (s === 'after') after.set(key, f); });
+  return [...before.keys()].filter((k) => after.has(k)).sort().map((k) => ({
+    key: k, title: k,
+    before: URL.createObjectURL(before.get(k)), beforeName: before.get(k).name,
+    after: URL.createObjectURL(after.get(k)), afterName: after.get(k).name,
+  }));
+}
+
+/** How far each colour moved per pixel, the most any moved, how many changed, and the box round all of them. */
+export function compare(a, b) {
+  const w = Math.max(a.w, b.w); const h = Math.max(a.h, b.h);
+  const draw = (x) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(x.img, 0, 0); return g.getImageData(0, 0, w, h).data; };
+  const pa = draw(a); const pb = draw(b);
+  const d = new Uint8Array(w * h); const grey = new Uint8Array(w * h); const rgb = new Uint8Array(w * h * 3);
+  let changed = 0; let most = 0; let x0 = w; let y0 = h; let x1 = -1; let y1 = -1;
+  for (let i = 0, p = 0; i < pa.length; i += 4, p += 1) {
+    // A change in transparency alone counts on every colour, so it isn't black in Difference.
+    const da = Math.abs(pa[i + 3] - pb[i + 3]);
+    const dr = Math.max(da, Math.abs(pa[i] - pb[i])); const dg = Math.max(da, Math.abs(pa[i + 1] - pb[i + 1])); const db = Math.max(da, Math.abs(pa[i + 2] - pb[i + 2]));
+    const v = Math.max(dr, dg, db);
+    d[p] = v; rgb[p * 3] = dr; rgb[p * 3 + 1] = dg; rgb[p * 3 + 2] = db; grey[p] = 0.3 * pa[i] + 0.59 * pa[i + 1] + 0.11 * pa[i + 2];
+    if (v > 0) {
+      changed += 1; if (v > most) most = v;
+      const x = p % w; const y = (p - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+  }
+  return { d, rgb, grey, w, h, changed, total: w * h, most, box: x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } };
+}
+
+/**
+ * Highlight: a changed pixel pink (stronger the bigger the change, times the boost); an unchanged one Before in grey,
+ * faint (a quarter of the way from white). Opaque, so it reads the same over the page and over the viewer's photo.
+ */
+export function paintHighlight(base, gain) {
+  const out = new ImageData(base.w, base.h); const o = out.data;
+  for (let p = 0, i = 0; p < base.d.length; p += 1, i += 4) {
+    const v = base.d[p]; const faint = 255 - (255 - base.grey[p]) * 0.25;
+    if (v > 0) {
+      const k = 0.35 + 0.65 * Math.min(1, (v * gain) / 255);
+      o[i] = faint + (CHANGED[0] - faint) * k; o[i + 1] = faint + (CHANGED[1] - faint) * k; o[i + 2] = faint + (CHANGED[2] - faint) * k;
+    } else { o[i] = faint; o[i + 1] = faint; o[i + 2] = faint; }
+    o[i + 3] = 255;
+  }
+  return out;
+}
+
+/** Difference, as in imageslicer: |After − Before| on each colour, times the boost (×1 is the plain blend), on black. */
+export function paintDifference(base, gain) {
+  const out = new ImageData(base.w, base.h); const o = out.data; const c = base.rgb;
+  for (let p = 0, i = 0, j = 0; p < base.d.length; p += 1, i += 4, j += 3) {
+    o[i] = Math.min(255, c[j] * gain); o[i + 1] = Math.min(255, c[j + 1] * gain); o[i + 2] = Math.min(255, c[j + 2] * gain); o[i + 3] = 255;
+  }
+  return out;
+}
+
+/** Auto: the biggest change at full strength (a change of 1 becomes ×255, a change of 20 becomes ×12). */
+export const autoGain = (diff) => (diff && diff.most ? Math.max(1, Math.floor(255 / diff.most)) : 1);
+export const nearestStep = (gain) => STEPS.reduce((best, s, i) => (Math.abs(s - gain) < Math.abs(STEPS[best] - gain) ? i : best), 0);
