@@ -10,7 +10,7 @@
     "watch": "webpack --watch"
   },
   "dependencies": {
-    "@nurvus/ui": "0.1.0-alpha.103",
+    "@nurvus/ui": "0.1.0-alpha.108",
     "@unfocused/kombatjs": "git+https://github.com/UnfocusedDrive/kombatjs.git#main",
     "@unfocused/js-calculator": "git+https://github.com/UnfocusedDrive/js-calculator.git#master",
     "@unfocused/spawn": "git+https://github.com/UnfocusedDrive/Spawn.git#master",

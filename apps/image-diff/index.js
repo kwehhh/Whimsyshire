@@ -416,7 +416,9 @@ export default function ImageDiff({ onClose }) {
         index={ at > -1 ? at : 0 }
         label="Image Diff"
         title="Image Diff"
+        subtitle="Two pictures on top of each other. Nothing leaves this browser."
         keys={ KEYS }
+        clickZoom="actual"
         onIndexChange={ (i) => { if (at > -1) go(pairs, i); } }
         onClose={ close }
         aside={ aside }
