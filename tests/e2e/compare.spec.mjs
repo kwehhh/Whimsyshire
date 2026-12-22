@@ -87,3 +87,14 @@ test('a pair of different sizes is named as such, both from the top left', async
   const [bw, bh] = EXPECT.sizes.before; const [aw, ah] = EXPECT.sizes.after;
   await expect(page.getByText(`Different sizes: Before ${bw} × ${bh}, After ${aw} × ${ah}, both from the top left.`).first()).toBeVisible();
 });
+
+// John, 22 Dec 2026: "we don't want ResizeObserver loops". Each switch changes the viewer's layers, and on a phone
+// Highlight and Difference add a row under the photo: the viewer once warned on 1 switch in 2 there (alpha.108). Any
+// warning fails this test, as every test here.
+test('switching between the four ways 10 times: no warnings on the page', async ({ page }) => {
+  await openSet(page);
+  for (let i = 0; i < 10; i += 1) {
+    await compareBy(page, ['Highlight', 'Difference', 'Fade', 'Slide'][i % 4]);
+    await page.waitForTimeout(120);
+  }
+});

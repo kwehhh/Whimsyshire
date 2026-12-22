@@ -8,22 +8,18 @@ import { SET, PAIRS } from './fixtures.mjs';
 
 export { expect, PAIRS };
 
-// Noted in the report, not failed on: WebKit's "ResizeObserver loop completed with undelivered notifications", a
-// browser notice, not an error in the page's code (the published viewer, alpha.108, gives it in Highlight and
-// Difference on a phone; the viewer from NURVUS feat/johnyagiz-parts doesn't).
-const NOTICES = [/^ResizeObserver loop completed with undelivered notifications/];
-
+// Every error on the page fails the test, browser notices included: "ResizeObserver loop completed with undelivered
+// notifications" is a fault to fix (John, 22 Dec 2026: "we don't want ResizeObserver loops"). The viewer gave it in
+// Highlight and Difference on a phone (alpha.108, 10 of 20 runs) until it kept one size watcher (@nurvus/ui alpha.118).
 export const test = base.extend({
-  errors: [async ({ page }, use, info) => {
+  errors: [async ({ page }, use) => {
     const seen = [];
     const allowed = [/favicon/];
     page.on('pageerror', (e) => seen.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error') seen.push(m.text()); });
     const errors = { allow: (re) => allowed.push(re), seen };
     await use(errors);
-    const notices = seen.filter((e) => NOTICES.some((re) => re.test(e)));
-    if (notices.length) info.annotations.push({ type: 'browser notice', description: [...new Set(notices)].join(' · ') });
-    expect(seen.filter((e) => !allowed.some((re) => re.test(e)) && !notices.includes(e)), 'errors on the page').toEqual([]);
+    expect(seen.filter((e) => !allowed.some((re) => re.test(e))), 'errors on the page').toEqual([]);
   }, { auto: true }],
 });
 
