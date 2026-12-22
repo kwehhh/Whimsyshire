@@ -33,6 +33,10 @@ const BAR = { flex: '1 1 11rem', maxWidth: 280 };
 const blank = (w, h) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"/>`)}`;
 const BLANK_WIDE = blank(1600, 1000);
 const BLANK_TALL = blank(1000, 1500);
+// The pairs kept open: the one shown and NEAR either side. The rest are let go (their pictures and measures), so memory
+// stays flat however many pairs are looked at; going back to one opens it again, from the browser's cache.
+const NEAR = 1;
+const noop = () => {};
 const isField = (el) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 const hasFiles = (e) => !!e.dataTransfer && [...e.dataTransfer.types].indexOf('Files') > -1;
 const stop = (e) => e.stopPropagation();
@@ -107,8 +111,9 @@ export default function ImageDiff({ onClose }) {
   const [opening, setOpening] = useState(() => !!new URLSearchParams(window.location.search).get('set'));
   const [showPictures, setShowPictures] = useState(false);
   const [, setMeasured] = useState(0);
-  const pics = useRef(new Map()); // url → Promise of the decoded picture
-  const diffs = useRef(new Map()); // "before url|after url" → its measure
+  const pics = useRef(new Map()); // url → Promise of the decoded picture: only the pairs within NEAR of the one shown
+  const diffs = useRef(new Map()); // "before url|after url" → its measure: the same pairs, and your own pictures' pair
+  const near = useRef(new Set()); // the ids ("before url|after url") of the pairs within NEAR of the one shown
   const want = useRef(-1);
   const folder = useRef(null);
   const two = useRef(null);
@@ -120,14 +125,27 @@ export default function ImageDiff({ onClose }) {
     return pics.current.get(url);
   }, []);
 
+  // Lets go of every picture and measure but those of the pairs within NEAR of i.
+  const keepNear = useCallback((list, i) => {
+    const urls = new Set(); const ids = new Set();
+    list.slice(Math.max(0, i - NEAR), i + NEAR + 1).forEach((q) => { urls.add(q.before); urls.add(q.after); ids.add(`${q.before}|${q.after}`); });
+    near.current = ids;
+    pics.current.forEach((_, url) => { if (!urls.has(url)) pics.current.delete(url); });
+    diffs.current.forEach((_, id) => { if (!ids.has(id)) diffs.current.delete(id); });
+  }, []);
+
   // A pair from the list: both of its pictures decoded before either is drawn, so the two never come from different pairs.
+  // Once it is in, the pairs either side are opened in the background (the next first), so [ and ] are quick.
   const go = useCallback((list, i) => {
     const p = list[i]; if (!p) return;
     want.current = i; setAt(i); setError('');
+    keepNear(list, i);
     Promise.all([getPic(p.before, p.beforeName), getPic(p.after, p.afterName)]).then(([b, a]) => {
-      if (want.current === i) setSides({ at: i, before: b, after: a });
+      if (want.current !== i) return;
+      setSides({ at: i, before: b, after: a });
+      [i + 1, i - 1].forEach((j) => { const q = list[j]; if (q) { getPic(q.before, q.beforeName).catch(noop); getPic(q.after, q.afterName).catch(noop); } });
     }, (e) => setError(`${p.title}: ${e.message}`));
-  }, [getPic]);
+  }, [getPic, keepNear]);
 
   // Your own: a picture on one side (the other stays), or two at once (see beforeFirst). 'auto': Before first, then After.
   const takeFiles = (side, files) => {
@@ -147,13 +165,14 @@ export default function ImageDiff({ onClose }) {
     setSetTitle('Your folder'); setPairs(found); go(found, 0);
   };
 
-  // ?set=<folder>: <folder>/set.json, { title, pairs: [{ key, title, note, before, after }] }, its pictures beside it.
+  // ?set=<folder>: <folder>/set.json, { title, pairs: [{ key, title, note, before, after, thumb }] }, its pictures beside
+  // it. thumb (optional): a small copy of After for the strip, so opening a set doesn't load every full-size picture.
   useEffect(() => {
     const where = new URLSearchParams(window.location.search).get('set');
     if (!where) return;
     const base = where.replace(/\/?$/, '/');
     fetch(`${base}set.json`).then((r) => { if (!r.ok) throw new Error(`set.json: ${r.status}`); return r.json(); }).then((set) => {
-      const list = set.pairs.map((p) => ({ key: p.key, title: p.title || p.key, note: p.note, before: base + p.before, after: base + p.after, beforeName: p.before, afterName: p.after }));
+      const list = set.pairs.map((p) => ({ key: p.key, title: p.title || p.key, note: p.note, before: base + p.before, after: base + p.after, thumb: p.thumb ? base + p.thumb : undefined, beforeName: p.before, afterName: p.after }));
       setSetTitle(set.title || where); setPairs(list); setOpening(false); if (list.length) go(list, 0);
     }).catch((e) => { setOpening(false); setError(`Couldn’t open the set ${where}: ${e.message}`); });
   }, [go]);
@@ -165,13 +184,17 @@ export default function ImageDiff({ onClose }) {
   const measuring = MEASURES.indexOf(mode) > -1;
   const pairId = both ? `${sides.before.url}|${sides.after.url}` : '';
 
-  // Measured once per pair, a tick after "Measuring…" is on screen (a large pair takes a moment).
+  // Measured once per pair, a tick after "Measuring…" is on screen (a large pair takes a moment); never a pair being left.
+  // Measures are kept for the pairs near the one shown (keepNear); one of your own pictures replaces the one before it.
   useEffect(() => {
-    if (!pairId || !measuring || diffs.current.has(pairId)) return undefined;
+    if (!pairId || !measuring || !ready || diffs.current.has(pairId)) return undefined;
     const b = sides.before; const a = sides.after;
-    const t = setTimeout(() => { diffs.current.set(pairId, compare(b, a)); setMeasured((n) => n + 1); }, 30);
+    const t = setTimeout(() => {
+      diffs.current.forEach((_, id) => { if (!near.current.has(id)) diffs.current.delete(id); });
+      diffs.current.set(pairId, compare(b, a)); setMeasured((n) => n + 1);
+    }, 30);
     return () => clearTimeout(t);
-  }, [pairId, measuring]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pairId, measuring, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const diff = pairId ? diffs.current.get(pairId) || null : null;
   const gain = boost === 'auto' ? autoGain(diff) : boost;
   const painted = useMemo(() => {
@@ -336,7 +359,7 @@ export default function ImageDiff({ onClose }) {
   // --- The photo and its layers ----------------------------------------------------------------------------------------
 
   const images = useMemo(() => {
-    if (at > -1) return pairs.map((p) => ({ src: p.before, thumb: p.after, alt: `${p.title}: Before`, caption: p.title }));
+    if (at > -1) return pairs.map((p) => ({ src: p.before, thumb: p.thumb || p.after, alt: `${p.title}: Before`, caption: p.title }));
     if (one) {
       const caption = sides.before && sides.after ? `${sides.before.name} → ${sides.after.name}` : one.name;
       return [{ src: one.url, thumb: (sides.after || one).url, alt: `${one.name}: ${sides.before ? 'Before' : 'After'}`, caption }];
