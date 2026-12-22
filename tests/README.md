@@ -35,7 +35,7 @@ The browsers are Playwright's: `npx playwright install chromium webkit` if they 
   the check can see them.
 
 Every test fails on an error on the page. The lighter-copy and minimap tests run only with a viewer that has them
-(NURVUS after alpha.108) and say so when skipped.
+(@nurvus/ui 0.1.0-alpha.117 and later) and say so when skipped.
 
 ## The test review set
 

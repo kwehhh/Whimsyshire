@@ -446,6 +446,7 @@ export default function ImageDiff({ onClose }) {
         onClose={ close }
         aside={ aside }
         controls={ bar }
+        minimapPlacement={ wide ? 'top-right' : 'bottom-right' } // John, 21 Dec 2026: top right on a big window; on a phone "can you make it bottom right"
       >
         { layers }
       </ImageViewer>

@@ -1,6 +1,6 @@
 // Image Diff in the NURVUS viewer: zoom (a click on the picture goes to real size and back), the minimap while zoomed
 // in, and leaving (Close forgets the ?set= it came in on).
-import { test, expect, openSet, zoomShown, zoomTo, viewer, PAIRS } from '../support/test.mjs';
+import { test, expect, openSet, zoomShown, zoomTo, viewer, isPhone, PAIRS } from '../support/test.mjs';
 
 // clickZoom="actual": a click goes to the picture's real size (100%) and the next back to Fit; a picture smaller than
 // the window (Fit over 100%) has no real size to zoom in to, so there a click doubles (NURVUS ImageViewer.md).
@@ -38,13 +38,21 @@ test('+ zooms in by steps; Fit comes back', async ({ page }) => {
   await expect.poll(() => zoomShown(page)).toBe(fit);
 });
 
-test('the minimap shows while zoomed in, and not at Fit', async ({ page }) => {
+// John, 21 Dec 2026: the minimap top right on a big window; on a phone "can you make it bottom right".
+test('the minimap shows while zoomed in, and not at Fit: top right on a big window, bottom right on a phone', async ({ page }, info) => {
   test.skip(!viewer.minimap, `@nurvus/ui ${viewer.version} has no minimap`);
   await openSet(page, PAIRS.findIndex((p) => p.key === 'page') + 1);
   const map = page.locator('.image-viewer-minimap');
   await expect(map).toHaveCount(0);
   await zoomTo(page, 50);
   await expect(map).toBeVisible();
+  const [m, s] = [await map.boundingBox(), await page.locator('.image-viewer-stage').boundingBox()];
+  const right = s.x + s.width - (m.x + m.width);
+  const top = m.y - s.y;
+  const bottom = s.y + s.height - (m.y + m.height);
+  expect(right, 'near the right edge').toBeLessThan(s.width / 4);
+  if (isPhone(info)) expect(bottom, 'bottom right on a phone').toBeLessThan(top);
+  else expect(top, 'top right on a big window').toBeLessThan(bottom);
 });
 
 test('Close leaves Image Diff and forgets the set it came in on', async ({ page }) => {
