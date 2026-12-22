@@ -7,7 +7,9 @@
     "build": "webpack --mode=production",
     "start": "webpack serve --mode=development",
     "start:production": "webpack serve --mode=production",
-    "watch": "webpack --watch"
+    "watch": "webpack --watch",
+    "test": "npm --prefix tests ci --no-audit --no-fund --silent && npm --prefix tests test",
+    "test:perf": "npm --prefix tests ci --no-audit --no-fund --silent && npm --prefix tests run test:perf"
   },
   "dependencies": {
     "@nurvus/ui": "0.1.0-alpha.108",

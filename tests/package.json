@@ -1,0 +1,15 @@
+{
+  "name": "whimsyshire-tests",
+  "private": true,
+  "description": "Image Diff's tests: unit (diff.js in a browser), end to end (desktop Chrome + iPhone WebKit), and the speed check.",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "playwright test --project=unit --project=desktop --project=iphone",
+    "test:perf": "playwright test --project=perf",
+    "test:all": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.57.0"
+  }
+}
