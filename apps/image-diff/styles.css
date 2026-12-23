@@ -30,6 +30,10 @@
   background: var(--nv-surface);
 }
 .idf-slot-pic { flex: none; width: 56px; height: 42px; margin: 0; border-radius: 4px; object-fit: contain; background: var(--nv-bg); }
+/* Drawn once, in a layer of its own. Each preview is the full picture shrunk; without a layer, moving the Divider slider
+   beside it redrew it from that picture, and on the iPhone whole page (1179 × 28980, over the 16384 px a GPU texture
+   holds; the desk page, under it, never froze) each drag began with 4–5 freezes of 60–90 ms. 0 with this (22 Dec 2026). */
+img.idf-slot-pic { will-change: transform; }
 .idf-slot-empty { box-sizing: border-box; border: 1px solid var(--nv-border); }
 .idf-slot-words { flex: 1 1 auto; min-width: 0; }
 .idf-slot-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
