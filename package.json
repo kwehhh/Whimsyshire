@@ -12,7 +12,7 @@
     "test:perf": "npm --prefix tests ci --no-audit --no-fund --silent && npm --prefix tests run test:perf"
   },
   "dependencies": {
-    "@nurvus/ui": "0.1.0-alpha.118",
+    "@nurvus/ui": "0.1.0-alpha.119",
     "@unfocused/kombatjs": "git+https://github.com/UnfocusedDrive/kombatjs.git#main",
     "@unfocused/js-calculator": "git+https://github.com/UnfocusedDrive/js-calculator.git#master",
     "@unfocused/spawn": "git+https://github.com/UnfocusedDrive/Spawn.git#master",
