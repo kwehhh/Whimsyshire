@@ -175,3 +175,16 @@ img.idf-slot-pic { will-change: transform; }
 .idf .image-viewer:not(.idf-viewer-empty) .image-viewer-picture {
   background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / calc(16px / var(--nurvus-image-viewer-scale, 1)) calc(16px / var(--nurvus-image-viewer-scale, 1));
 }
+
+/* Previous and Next sit over the picture, and a screenshot is usually light: NURVUS's secondary button has no ground of
+   its own, so on a white page the arrows were a pale outline nobody saw. A solid ground, a firm edge and a shadow, so
+   they read on any picture. */
+.idf .nurvus.image-viewer .image-viewer-previous,
+.idf .nurvus.image-viewer .image-viewer-next {
+  background: var(--nv-surface);
+  border-color: var(--nv-border-strong);
+  color: var(--nv-text);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+.idf .nurvus.image-viewer .image-viewer-previous:hover,
+.idf .nurvus.image-viewer .image-viewer-next:hover { background: var(--nv-bg); }
