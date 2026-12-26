@@ -54,7 +54,7 @@ const splitTitle = (title) => {
   return m ? [m[1], m[2].charAt(0).toUpperCase() + m[2].slice(1)] : [title, ''];
 };
 
-/** True on a window wide enough for the viewer's panel beside the photo (it draws one at 60rem and up). */
+/** True on a wide window (60rem and up): there the controls are an island over the foot of the photo. */
 function useWide() {
   const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
   useEffect(() => {
@@ -119,6 +119,7 @@ export default function ImageDiff({ onClose }) {
   const two = useRef(null);
   const escFrom = useRef(null);
   const wide = useWide();
+  const [more, setMore] = useState(''); // a wide window's island: '' | 'note' | 'pictures', what it has open
 
   const getPic = useCallback((url, name) => {
     if (!pics.current.has(url)) pics.current.set(url, decode(url, name));
@@ -304,7 +305,7 @@ export default function ImageDiff({ onClose }) {
     if (mode === 'slide') return <Slider key="divider" label="Divider" value={ split } step={ 0.5 } showValue format={ percent } style={ style } onChange={ (v) => setSplit(v) } />;
     if (mode === 'fade') return <Slider key="fade" label="After" value={ fade } showValue format={ percent } style={ style } onChange={ (v) => setFade(v) } />;
     return (
-      <div key="brighten" className="idf-brighten" style={ style ? { flex: '1 1 16rem', maxWidth: 380 } : undefined }>
+      <div key="brighten" className="idf-brighten" style={ style ? (wide ? { flex: '0 1 12rem' } : { flex: '1 1 16rem', maxWidth: 380 }) : undefined }>
         <Slider label="Brighten changes" min={ 0 } max={ STEPS.length - 1 } value={ nearestStep(gain) } showValue format={ (i) => `×${STEPS[i]}` } onChange={ (i) => setBoost(STEPS[i]) } />
         <Button type="secondary" size="small" htmlType="button" className={ boost === 'auto' ? 'idf-on' : undefined } aria-pressed={ boost === 'auto' } title="The biggest change at full strength" onClick={ () => setBoost(boost === 'auto' ? gain : 'auto') }>Auto</Button>
       </div>
@@ -332,22 +333,28 @@ export default function ImageDiff({ onClose }) {
     </div>
   ) : null;
 
-  const aside = wide ? (
-    <div className="idf-aside">
-      { slots }
-      { errorEl }
-      { about }
-      { hasPhoto ? (
-        <div className="idf-compare">
-          { modes }
-          { sliderFor('aside') }
-          { measuring ? <Text as="p" variant="caption" tone="muted">×1 = real size</Text> : null }
-          <Text as="p" variant="caption" tone="muted" className="idf-stats" aria-live="polite">{ stats }{ measuring && diff ? ` ${HOW[mode]}` : '' }</Text>
-        </div>
-      ) : null }
-    </div>
-  ) : undefined;
-  const bar = wide ? undefined : [
+  // After a press on one of the island's buttons the keys go back to the viewer (← → page from there).
+  const refocus = () => setTimeout(() => { const v = root.current && root.current.querySelector('.image-viewer'); if (v) v.focus(); }, 0);
+  const toggle = (what) => () => { setMore((m) => (m === what ? '' : what)); refocus(); };
+  /*
+   * A wide window (John, 25 Dec 2026: "C island is best"): no panel beside the photo, so the photo has the window's
+   * whole width; the controls are an island over its foot, the set's note and the pictures behind a button each.
+   * The line under them shows only when it has something to say: what was measured, different sizes, a side still
+   * missing; how a measuring mode draws its changes is that line's tooltip. Which side is which is on the divider's
+   * own tags ("remove this row from island").
+   */
+  const plain = stats === 'Before on the left, After on the right.' || stats === 'After over Before.';
+  const island = [
+    more ? <div key="more" className="idf-bar-box idf-island-box">{ more === 'note' ? about : slots }</div> : null,
+    hasPhoto ? modes : null,
+    hasPhoto ? sliderFor('bar') : null,
+    <span key="gap" className="idf-island-gap" />,
+    about ? <Button key="note" type="ghost" size="small" htmlType="button" aria-expanded={ more === 'note' } onClick={ toggle('note') }>Note</Button> : null,
+    <Button key="pictures" type="ghost" size="small" icon="image" htmlType="button" aria-expanded={ more === 'pictures' } onClick={ toggle('pictures') }>Pictures…</Button>,
+    hasPhoto && !plain ? <Text key="stats" as="p" variant="caption" tone="muted" className="idf-stats" aria-live="polite" title={ measuring ? HOW[mode] : undefined }>{ stats }</Text> : null,
+    errorEl,
+  ];
+  const bar = wide ? island : [
     both ? modes : null,
     both ? sliderFor('bar') : null,
     hasPhoto ? <Text key="stats" as="p" variant="caption" tone="muted" className="idf-stats" aria-live="polite">{ stats }</Text> : null,
@@ -444,7 +451,6 @@ export default function ImageDiff({ onClose }) {
         clickZoom="actual"
         onIndexChange={ (i) => { if (at > -1) go(pairs, i); } }
         onClose={ close }
-        aside={ aside }
         controls={ bar }
         minimapPlacement={ wide ? 'top-right' : 'bottom-right' } // John, 21 Dec 2026: top right on a big window; on a phone "can you make it bottom right"
       >

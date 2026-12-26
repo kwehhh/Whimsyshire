@@ -8,13 +8,7 @@
 }
 .idf p { margin: 0; }
 
-/* The panel beside the photo (the viewer's aside: 320 wide, 24 inside, so 272 for these). */
-.idf-aside { display: flex; flex-direction: column; gap: 20px; }
-.idf-compare { display: flex; flex-direction: column; gap: 12px; }
 .idf-stats { line-height: 20px; }
-/* The four modes on one line in 272 (12 each side of a mode would wrap Difference). */
-.idf-aside .nurvus.segmented-control { display: flex; flex-wrap: nowrap; }
-.idf-aside .nurvus.segmented-control > * { flex: 1 1 auto; padding-left: 8px; padding-right: 8px; }
 
 /* Before and After, stacked, and Open a Sheet Folder. */
 .idf-slots { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
@@ -188,3 +182,30 @@ img.idf-slot-pic { will-change: transform; }
 }
 .idf .nurvus.image-viewer .image-viewer-previous:hover,
 .idf .nurvus.image-viewer .image-viewer-next:hover { background: var(--nv-bg); }
+
+/*
+ * A wide window (60rem and up; John, 25 Dec 2026: "C island is best"): no panel beside the photo. The controls are an
+ * island over its foot, 760 at most, centred, 16 above the strip of pictures.
+ */
+@media (min-width: 60rem) {
+  .idf .nurvus.image-viewer .image-viewer-controls {
+    position: absolute;
+    left: 50%;
+    bottom: 81px; /* the strip (65) + 16 */
+    z-index: 2;
+    box-sizing: border-box;
+    width: calc(100% - 144px); /* clear of Previous and Next: 16 + 40 + 16 each side */
+    max-width: 760px;
+    transform: translateX(-50%);
+    flex: none;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 12px 16px;
+    border: 1px solid var(--nv-border-strong);
+    border-radius: 12px;
+    background: var(--nv-bg);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  }
+}
+.idf-island-gap { flex: 1 1 0; }
+.idf-island-box { max-height: 40vh; }

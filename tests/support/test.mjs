@@ -94,7 +94,10 @@ export async function zoomTo(page, percent) {
   expect(await zoomShown(page)).toBe(percent);
 }
 
-/** On a phone the side panel (the previews, Open a Sheet Folder…, what changed) is behind "Pictures…". */
-export async function showSidePanel(page, info) {
-  if (isPhone(info)) await page.getByRole('button', { name: 'Pictures…' }).click();
+/**
+ * The previews and Open a Sheet Folder… are behind "Pictures…": in the bar under the photo on a phone, in the island
+ * over its foot on a wide window (there was a panel beside the photo there until 25 Dec 2026).
+ */
+export async function showSidePanel(page) {
+  await page.getByRole('button', { name: 'Pictures…' }).click();
 }
