@@ -13,9 +13,9 @@ import {
  *
  * NURVUS's ImageViewer is the whole app: the photo, its zoom (10% to 800%), the pairs in its strip, × to leave. The
  * changes are layers on the photo, so they zoom with it. Beside the photo (60rem and up) a panel holds the rest: the
- * Before and After slots (drop a picture on one, or Choose…), Open a Sheet Folder, the set's title and the pair's note,
+ * Before and After slots (drop a picture on one, or Choose), Open a Sheet Folder, the set's title and the pair's note,
  * the modes (1 Slide, 2 Fade, 3 Highlight, 4 Difference), the Divider / After / Brighten + Auto, the count of changed
- * pixels, the keys. Narrower, the controls sit in the viewer's bar and "Pictures…" opens the slots. With no pictures yet
+ * pixels, the keys. Narrower, the controls sit in the viewer's bar and "Pictures" opens the slots. With no pictures yet
  * the photo's place says what to do and takes them. Pictures dropped anywhere fill the slots (two at once: both).
  * Nothing leaves the browser.
  *
@@ -66,7 +66,7 @@ function useWide() {
   return wide;
 }
 
-/** One side's slot: its picture (or an empty frame), its name and size, and Choose…; a picture dropped on it is used. */
+/** One side's slot: its picture (or an empty frame), its name and size, and Choose; a picture dropped on it is used. */
 function Slot({ label, pic, onFiles }) {
   const input = useRef(null);
   return (
@@ -77,7 +77,7 @@ function Slot({ label, pic, onFiles }) {
           <Text as="p" weight="semibold">{ label }</Text>
           <Text as="p" variant="caption" tone="muted" className="idf-slot-name">{ pic ? `${pic.name} · ${pic.w} × ${pic.h}` : 'Drop or choose' }</Text>
         </div>
-        <Button type="secondary" size="small" htmlType="button" onClick={ () => input.current.click() }>Choose…</Button>
+        <Button type="secondary" size="small" htmlType="button" onClick={ () => input.current.click() }>Choose</Button>
         <input ref={ input } type="file" accept="image/*" hidden onChange={ (e) => { if (e.target.files[0]) onFiles([e.target.files[0]]); e.target.value = ''; } } />
       </div>
     </DropZone>
@@ -319,7 +319,7 @@ export default function ImageDiff({ onClose }) {
     <div key="slots" className="idf-slots">
       <Slot label="Before" pic={ sides.before } onFiles={ (files) => takeFiles('before', files) } />
       <Slot label="After" pic={ sides.after } onFiles={ (files) => takeFiles('after', files) } />
-      <Button type="secondary" size="small" icon="folder" htmlType="button" onClick={ () => folder.current.click() }>Open a Sheet Folder…</Button>
+      <Button type="secondary" size="small" icon="folder" htmlType="button" onClick={ () => folder.current.click() }>Open a Sheet Folder</Button>
     </div>
   );
   const [setName, signIn] = splitTitle(setTitle);
@@ -350,7 +350,7 @@ export default function ImageDiff({ onClose }) {
     hasPhoto ? sliderFor('bar') : null,
     <span key="gap" className="idf-island-gap" />,
     about ? <Button key="note" type="ghost" size="small" htmlType="button" aria-expanded={ more === 'note' } onClick={ toggle('note') }>Note</Button> : null,
-    <Button key="pictures" type="ghost" size="small" icon="image" htmlType="button" aria-expanded={ more === 'pictures' } onClick={ toggle('pictures') }>Pictures…</Button>,
+    <Button key="pictures" type="ghost" size="small" icon="image" htmlType="button" aria-expanded={ more === 'pictures' } onClick={ toggle('pictures') }>Pictures</Button>,
     hasPhoto && !plain ? <Text key="stats" as="p" variant="caption" tone="muted" className="idf-stats" aria-live="polite" title={ measuring ? HOW[mode] : undefined }>{ stats }</Text> : null,
     errorEl,
   ];
@@ -358,7 +358,7 @@ export default function ImageDiff({ onClose }) {
     both ? modes : null,
     both ? sliderFor('bar') : null,
     hasPhoto ? <Text key="stats" as="p" variant="caption" tone="muted" className="idf-stats" aria-live="polite">{ stats }</Text> : null,
-    <Button key="pictures" type="ghost" size="small" icon="image" htmlType="button" aria-expanded={ showPictures } onClick={ () => setShowPictures((s) => !s) }>{ showPictures ? 'Hide Pictures' : 'Pictures…' }</Button>,
+    <Button key="pictures" type="ghost" size="small" icon="image" htmlType="button" aria-expanded={ showPictures } onClick={ () => setShowPictures((s) => !s) }>{ showPictures ? 'Hide Pictures' : 'Pictures' }</Button>,
     showPictures ? <div key="pictures-box" className="idf-bar-box">{ about }{ slots }</div> : null,
     errorEl,
   ];
@@ -383,8 +383,8 @@ export default function ImageDiff({ onClose }) {
             <>
               <Text as="p" tone="muted">Drop two here (one named “before” is Before), choose them, or open a sheet folder with before/ and after/ inside. Nothing leaves this browser.</Text>
               <div className="idf-empty-actions">
-                <Button type="primary" icon="image" htmlType="button" onClick={ () => two.current.click() }>Choose Two Pictures…</Button>
-                <Button type="secondary" icon="folder" htmlType="button" onClick={ () => folder.current.click() }>Open a Sheet Folder…</Button>
+                <Button type="primary" icon="image" htmlType="button" onClick={ () => two.current.click() }>Choose Two Pictures</Button>
+                <Button type="secondary" icon="folder" htmlType="button" onClick={ () => folder.current.click() }>Open a Sheet Folder</Button>
               </div>
             </>
           ) }

@@ -95,9 +95,9 @@ export async function zoomTo(page, percent) {
 }
 
 /**
- * The previews and Open a Sheet Folder… are behind "Pictures…": in the bar under the photo on a phone, in the island
+ * The previews and Open a Sheet Folder are behind "Pictures": in the bar under the photo on a phone, in the island
  * over its foot on a wide window (there was a panel beside the photo there until 25 Dec 2026).
  */
 export async function showSidePanel(page) {
-  await page.getByRole('button', { name: 'Pictures…' }).click();
+  await page.getByRole('button', { name: 'Pictures', exact: true }).click();
 }
