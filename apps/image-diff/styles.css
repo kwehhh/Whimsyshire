@@ -185,7 +185,7 @@ img.idf-slot-pic { will-change: transform; }
 
 /*
  * A wide window (60rem and up; John, 25 Dec 2026: "C island is best"): no panel beside the photo. The controls are an
- * island over its foot, 760 at most, centred, 16 above the strip of pictures.
+ * island over its foot, 960 at most, centred, 16 above the strip of pictures.
  */
 @media (min-width: 60rem) {
   .idf .nurvus.image-viewer .image-viewer-controls {
@@ -195,7 +195,7 @@ img.idf-slot-pic { will-change: transform; }
     z-index: 2;
     box-sizing: border-box;
     width: calc(100% - 144px); /* clear of Previous and Next: 16 + 40 + 16 each side */
-    max-width: 760px;
+    max-width: 960px; /* room for the widest mode (Highlight: its slider and Auto) and the three buttons on one row */
     transform: translateX(-50%);
     flex: none;
     align-items: center;
@@ -207,7 +207,9 @@ img.idf-slot-pic { will-change: transform; }
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
   }
 }
-.idf-island-gap { flex: 1 1 0; }
+/* The island's buttons are one group, 4 apart: their own padding already stands between their words. */
+.idf-island-buttons { display: flex; align-items: center; gap: 4px; flex: none; margin-left: auto; }
+.idf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /*
  * What Note and Pictures open: a card of its own, 8 above the island and ending at its right side (over the two
  * buttons), so the island keeps its height. The same surface as the island; the note inside it has no box of its own.

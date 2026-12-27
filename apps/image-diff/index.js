@@ -98,6 +98,17 @@ function statsText({ mode, diff, sides, ready }) {
   return `${diff.changed.toLocaleString()} of ${diff.total.toLocaleString()} pixels changed (${(share * 100).toFixed(share < 0.001 ? 4 : 2)}%), by up to ${diff.most} of 255; the dashed box holds every change (${diff.box.w} × ${diff.box.h} at ${diff.box.x}, ${diff.box.y}).${different}`;
 }
 
+/** The same, in a few words: what the island's button says; the whole sentence is in the card it opens. */
+function statsShort({ mode, diff, stats }) {
+  if ((mode === 'highlight' || mode === 'difference') && diff) {
+    if (diff.changed === 0) return 'Identical';
+    const share = diff.changed / diff.total;
+    return `${(share * 100).toFixed(share < 0.001 ? 4 : 2)}% changed`;
+  }
+  if (stats === 'Measuring' || stats === 'Opening the pair') return stats;
+  return 'Details';
+}
+
 export default function ImageDiff({ onClose }) {
   const [mode, setMode] = useState('slide');
   const [split, setSplit] = useState(50);
@@ -308,7 +319,7 @@ export default function ImageDiff({ onClose }) {
     if (mode === 'fade') return <Slider key="fade" label="After" value={ fade } showValue format={ percent } style={ style } labelPlacement={ beside } onChange={ (v) => setFade(v) } />;
     return (
       <div key="brighten" className="idf-brighten" style={ style ? (wide ? { flex: '0 1 12rem' } : { flex: '1 1 16rem', maxWidth: 380 }) : undefined }>
-        <Slider label="Brighten changes" min={ 0 } max={ STEPS.length - 1 } value={ nearestStep(gain) } showValue format={ (i) => `×${STEPS[i]}` } labelPlacement={ beside } onChange={ (i) => setBoost(STEPS[i]) } />
+        <Slider label={ wide ? 'Brighten' : 'Brighten changes' } min={ 0 } max={ STEPS.length - 1 } value={ nearestStep(gain) } showValue format={ (i) => `×${STEPS[i]}` } labelPlacement={ beside } onChange={ (i) => setBoost(STEPS[i]) } />
         <Button type="secondary" size="small" htmlType="button" className={ boost === 'auto' ? 'idf-on' : undefined } aria-pressed={ boost === 'auto' } title="The biggest change at full strength" onClick={ () => setBoost(boost === 'auto' ? gain : 'auto') }>Auto</Button>
       </div>
     );
@@ -346,14 +357,25 @@ export default function ImageDiff({ onClose }) {
    * own tags ("remove this row from island").
    */
   const plain = stats === 'Before on the left, After on the right.' || stats === 'After over Before.';
+  // What was measured is behind a button with the number on it; the whole sentence, and how the mode draws it, in its card.
+  const showStats = hasPhoto && !plain;
+  const statsCard = (
+    <div className="idf-about">
+      <Text as="p" weight="semibold" className="idf-about-title">What changed</Text>
+      <Text as="p">{ stats }</Text>
+      { measuring ? <Text as="p" variant="caption" tone="muted">{ HOW[mode] }</Text> : null }
+    </div>
+  );
   const island = [
-    more ? <div key="more" className="idf-bar-box idf-island-box" role="group" aria-label={ more === 'note' ? 'Note' : 'Pictures' }>{ more === 'note' ? about : slots }</div> : null,
+    more && (more !== 'stats' || showStats) ? <div key="more" className="idf-bar-box idf-island-box" role="group" aria-label={ more === 'note' ? 'Note' : more === 'stats' ? 'What changed' : 'Pictures' }>{ more === 'note' ? about : more === 'stats' ? statsCard : slots }</div> : null,
     hasPhoto ? modes : null,
     hasPhoto ? sliderFor('bar') : null,
-    <span key="gap" className="idf-island-gap" />,
-    about ? <Button key="note" type="ghost" size="small" htmlType="button" icon="note" aria-expanded={ more === 'note' } onClick={ toggle('note') }>Note</Button> : null,
-    <Button key="pictures" type="ghost" size="small" icon="image" htmlType="button" aria-expanded={ more === 'pictures' } onClick={ toggle('pictures') }>Pictures</Button>,
-    hasPhoto && !plain ? <Text key="stats" as="p" variant="caption" tone="muted" className="idf-stats" aria-live="polite" title={ measuring ? HOW[mode] : undefined }>{ stats }</Text> : null,
+    <span key="buttons" className="idf-island-buttons">
+      { showStats ? <Button type="ghost" size="small" icon="info" htmlType="button" aria-expanded={ more === 'stats' } onClick={ toggle('stats') }>{ statsShort({ mode, diff, stats }) }</Button> : null }
+      { about ? <Button type="ghost" size="small" htmlType="button" icon="note" aria-expanded={ more === 'note' } onClick={ toggle('note') }>Note</Button> : null }
+      <Button type="ghost" size="small" icon="image" htmlType="button" aria-expanded={ more === 'pictures' } onClick={ toggle('pictures') }>Pictures</Button>
+    </span>,
+    showStats ? <span key="stats" className="idf-sr" aria-live="polite">{ stats }</span> : null,
     errorEl,
   ];
   const bar = wide ? island : [
