@@ -25,7 +25,8 @@ test('a click on a picture smaller than the window doubles it, and another back 
   const fit = await zoomShown(page);
   test.skip(fit < 100, 'this screen is too small for the card to fit over 100%');
   await clickPicture(page);
-  await expect.poll(() => zoomShown(page)).toBeCloseTo(fit * 2, 1);
+  // Both numbers are shown rounded (232.6 reads 233, its double 465), so the double may be 1 off.
+  await expect.poll(async () => Math.abs((await zoomShown(page)) - fit * 2)).toBeLessThanOrEqual(1);
   await clickPicture(page);
   await expect.poll(() => zoomShown(page)).toBe(fit);
 });

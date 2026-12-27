@@ -466,6 +466,7 @@ export default function ImageDiff({ onClose }) {
       <input ref={ folder } type="file" hidden webkitdirectory="" multiple onChange={ (e) => { openFolder(e.target.files); e.target.value = ''; } } />
       <ImageViewer
         className={ !hasPhoto ? 'idf-viewer-empty' : showPictures && !wide ? 'idf-pictures-open' : undefined }
+        keepZoom
         images={ images }
         index={ at > -1 ? at : 0 }
         label="Image Diff"
