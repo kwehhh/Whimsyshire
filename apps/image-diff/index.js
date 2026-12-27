@@ -87,12 +87,12 @@ function Slot({ label, pic, onFiles }) {
 /** What the numbers say: how many pixels changed and where, or which side is which. */
 function statsText({ mode, diff, sides, ready }) {
   const b = sides.before; const a = sides.after;
-  if (!ready) return 'Opening the pair…';
+  if (!ready) return 'Opening the pair';
   if (!b || !a) return b ? 'Before is in: now the After.' : 'After is in: now the Before.';
   const different = b.w !== a.w || b.h !== a.h ? ` Different sizes: Before ${b.w} × ${b.h}, After ${a.w} × ${a.h}, both from the top left.` : '';
   if (mode === 'slide') return `Before on the left, After on the right.${different}`;
   if (mode === 'fade') return `After over Before.${different}`;
-  if (!diff) return 'Measuring…';
+  if (!diff) return 'Measuring';
   if (diff.changed === 0) return `Identical: not one pixel changed.${different}`;
   const share = diff.changed / diff.total;
   return `${diff.changed.toLocaleString()} of ${diff.total.toLocaleString()} pixels changed (${(share * 100).toFixed(share < 0.001 ? 4 : 2)}%), by up to ${diff.most} of 255; the dashed box holds every change (${diff.box.w} × ${diff.box.h} at ${diff.box.x}, ${diff.box.y}).${different}`;
@@ -185,7 +185,7 @@ export default function ImageDiff({ onClose }) {
   const measuring = MEASURES.indexOf(mode) > -1;
   const pairId = both ? `${sides.before.url}|${sides.after.url}` : '';
 
-  // Measured once per pair, a tick after "Measuring…" is on screen (a large pair takes a moment); never a pair being left.
+  // Measured once per pair, a tick after "Measuring" is on screen (a large pair takes a moment); never a pair being left.
   // Measures are kept for the pairs near the one shown (keepNear); one of your own pictures replaces the one before it.
   useEffect(() => {
     if (!pairId || !measuring || !ready || diffs.current.has(pairId)) return undefined;
@@ -302,11 +302,13 @@ export default function ImageDiff({ onClose }) {
 
   const sliderFor = (where) => {
     const style = where === 'bar' ? BAR : undefined;
-    if (mode === 'slide') return <Slider key="divider" label="Divider" value={ split } step={ 0.5 } showValue format={ percent } style={ style } onChange={ (v) => setSplit(v) } />;
-    if (mode === 'fade') return <Slider key="fade" label="After" value={ fade } showValue format={ percent } style={ style } onChange={ (v) => setFade(v) } />;
+    // On the island the label, the track and the value share one line, so the island is 50 tall.
+    const beside = where === 'bar' && wide ? 'beside' : undefined;
+    if (mode === 'slide') return <Slider key="divider" label="Divider" value={ split } step={ 0.5 } showValue format={ percent } style={ style } labelPlacement={ beside } onChange={ (v) => setSplit(v) } />;
+    if (mode === 'fade') return <Slider key="fade" label="After" value={ fade } showValue format={ percent } style={ style } labelPlacement={ beside } onChange={ (v) => setFade(v) } />;
     return (
       <div key="brighten" className="idf-brighten" style={ style ? (wide ? { flex: '0 1 12rem' } : { flex: '1 1 16rem', maxWidth: 380 }) : undefined }>
-        <Slider label="Brighten changes" min={ 0 } max={ STEPS.length - 1 } value={ nearestStep(gain) } showValue format={ (i) => `×${STEPS[i]}` } onChange={ (i) => setBoost(STEPS[i]) } />
+        <Slider label="Brighten changes" min={ 0 } max={ STEPS.length - 1 } value={ nearestStep(gain) } showValue format={ (i) => `×${STEPS[i]}` } labelPlacement={ beside } onChange={ (i) => setBoost(STEPS[i]) } />
         <Button type="secondary" size="small" htmlType="button" className={ boost === 'auto' ? 'idf-on' : undefined } aria-pressed={ boost === 'auto' } title="The biggest change at full strength" onClick={ () => setBoost(boost === 'auto' ? gain : 'auto') }>Auto</Button>
       </div>
     );
@@ -325,10 +327,10 @@ export default function ImageDiff({ onClose }) {
   const [setName, signIn] = splitTitle(setTitle);
   const about = pairs.length ? (
     <div key="about" className="idf-about">
-      <Text as="p" variant="caption" tone="muted">Set: { setName }</Text>
-      { signIn ? <Text as="p" variant="caption" tone="muted">{ signIn }</Text> : null }
       { shown ? <Text as="p" weight="semibold" className="idf-about-title">{ shown.title }</Text> : <Text as="p">Your own pictures are showing.</Text> }
       { shown && shown.note ? <Text as="p">{ shown.note }</Text> : null }
+      <Text as="p" variant="caption" tone="muted">Set: { setName }</Text>
+      { signIn ? <Text as="p" variant="caption" tone="muted">{ signIn }</Text> : null }
       { at === -1 ? <Button type="ghost" size="small" htmlType="button" onClick={ () => go(pairs, 0) }>Back to the Set</Button> : null }
     </div>
   ) : null;
@@ -345,11 +347,11 @@ export default function ImageDiff({ onClose }) {
    */
   const plain = stats === 'Before on the left, After on the right.' || stats === 'After over Before.';
   const island = [
-    more ? <div key="more" className="idf-bar-box idf-island-box">{ more === 'note' ? about : slots }</div> : null,
+    more ? <div key="more" className="idf-bar-box idf-island-box" role="group" aria-label={ more === 'note' ? 'Note' : 'Pictures' }>{ more === 'note' ? about : slots }</div> : null,
     hasPhoto ? modes : null,
     hasPhoto ? sliderFor('bar') : null,
     <span key="gap" className="idf-island-gap" />,
-    about ? <Button key="note" type="ghost" size="small" htmlType="button" aria-expanded={ more === 'note' } onClick={ toggle('note') }>Note</Button> : null,
+    about ? <Button key="note" type="ghost" size="small" htmlType="button" icon="note" aria-expanded={ more === 'note' } onClick={ toggle('note') }>Note</Button> : null,
     <Button key="pictures" type="ghost" size="small" icon="image" htmlType="button" aria-expanded={ more === 'pictures' } onClick={ toggle('pictures') }>Pictures</Button>,
     hasPhoto && !plain ? <Text key="stats" as="p" variant="caption" tone="muted" className="idf-stats" aria-live="polite" title={ measuring ? HOW[mode] : undefined }>{ stats }</Text> : null,
     errorEl,
@@ -371,14 +373,14 @@ export default function ImageDiff({ onClose }) {
       const caption = sides.before && sides.after ? `${sides.before.name} → ${sides.after.name}` : one.name;
       return [{ src: one.url, thumb: (sides.after || one).url, alt: `${one.name}: ${sides.before ? 'Before' : 'After'}`, caption }];
     }
-    return [{ src: wide ? BLANK_WIDE : BLANK_TALL, alt: 'No pictures yet', caption: opening ? 'Opening the set…' : 'No pictures yet' }];
+    return [{ src: wide ? BLANK_WIDE : BLANK_TALL, alt: 'No pictures yet', caption: opening ? 'Opening the set' : 'No pictures yet' }];
   }, [at, pairs, sides, one, wide, opening]);
   const bw = sides.before ? sides.before.w : 1; const bh = sides.before ? sides.before.h : 1;
   const layers = !hasPhoto ? (
     <div key="empty" className="idf-empty-layer" ref={ wheelOff } onPointerDown={ stop } onPointerMove={ stop } onPointerUp={ stop } onClick={ stop }>
       <DropZone className="idf-empty-zone" label="Drop two pictures: Before and After" accept="image/*" onDrop={ (files) => takeFiles('auto', files) }>
         <div className="idf-empty">
-          <Title level={ 2 } className="idf-empty-title">{ opening ? 'Opening the set…' : 'Two pictures, on top of each other' }</Title>
+          <Title level={ 2 } className="idf-empty-title">{ opening ? 'Opening the set' : 'Two pictures, on top of each other' }</Title>
           { opening ? null : (
             <>
               <Text as="p" tone="muted">Drop two here (one named “before” is Before), choose them, or open a sheet folder with before/ and after/ inside. Nothing leaves this browser.</Text>

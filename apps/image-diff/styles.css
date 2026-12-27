@@ -200,7 +200,7 @@ img.idf-slot-pic { will-change: transform; }
     flex: none;
     align-items: center;
     gap: 8px 16px;
-    padding: 12px 16px;
+    padding: 8px 12px;
     border: 1px solid var(--nv-border-strong);
     border-radius: 12px;
     background: var(--nv-bg);
@@ -208,4 +208,24 @@ img.idf-slot-pic { will-change: transform; }
   }
 }
 .idf-island-gap { flex: 1 1 0; }
-.idf-island-box { max-height: 40vh; }
+/*
+ * What Note and Pictures open: a card of its own, 8 above the island and ending at its right side (over the two
+ * buttons), so the island keeps its height. The same surface as the island; the note inside it has no box of its own.
+ */
+@media (min-width: 60rem) {
+  .idf .image-viewer-controls .idf-island-box {
+    position: absolute;
+    right: -1px;
+    bottom: calc(100% + 8px);
+    box-sizing: border-box;
+    width: 400px;
+    max-width: calc(100% + 2px);
+    max-height: 50vh;
+    padding: 16px;
+    border: 1px solid var(--nv-border-strong);
+    border-radius: 12px;
+    background: var(--nv-bg);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  }
+  .idf-island-box .idf-about { padding: 0; border: 0; border-radius: 0; background: none; gap: 8px; }
+}
