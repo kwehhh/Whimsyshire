@@ -207,6 +207,10 @@ img.idf-slot-pic { will-change: transform; }
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
   }
 }
+/* One picture has no strip under it: the island is 16 from the foot of the window. */
+@media (min-width: 60rem) {
+  .idf .nurvus.image-viewer:not(:has(.image-viewer-strip)) .image-viewer-controls { bottom: 16px; }
+}
 /* The island's buttons are one group, 4 apart: their own padding already stands between their words. */
 .idf-island-buttons { display: flex; align-items: center; gap: 4px; flex: none; margin-left: auto; }
 .idf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
