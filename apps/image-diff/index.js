@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Callout, DropZone, ImageViewer, SegmentedControl, Slider, Text, Title } from '@nurvus/ui';
+import { Button, Callout, DropZone, Icon, ImageViewer, SegmentedControl, Slider, Text, Title } from '@nurvus/ui';
 import '@nurvus/ui/themes/tokyo-neon.css';
 import './styles.css';
 import {
@@ -269,13 +269,15 @@ export default function ImageDiff({ onClose }) {
   };
 
   // The divider's grab area: a press there is the divider's, not the photo's (no move, no zoom), and follows the pointer
-  // (mouse, pen or a finger) across the photo's box until it lets go.
+  // (mouse, pen or a finger) across the photo's box until it lets go. While it is held the grab area says so
+  // (data-dragging): the pressed look, for a finger too, which has no :active to rely on.
   const grabbing = useRef(null);
   const grab = (e) => {
     if (e.button !== 0) return;
     e.stopPropagation(); e.preventDefault();
     grabbing.current = e.currentTarget.closest('.image-viewer-layers'); // the photo's own box, as drawn now
     e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.setAttribute('data-dragging', '');
   };
   const drag = (e) => {
     e.stopPropagation();
@@ -283,7 +285,7 @@ export default function ImageDiff({ onClose }) {
     const r = grabbing.current.getBoundingClientRect();
     setSplit(Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100)));
   };
-  const letGo = (e) => { e.stopPropagation(); grabbing.current = null; };
+  const letGo = (e) => { e.stopPropagation(); grabbing.current = null; e.currentTarget.removeAttribute('data-dragging'); };
 
   // At 200% and up a photo's pixels are drawn as squares, not smoothed, so a one-pixel change can be seen (as the first
   // Image Diff did). The viewer's zoom is its own: read from the scale it gives the layers.
@@ -447,7 +449,7 @@ export default function ImageDiff({ onClose }) {
             onPointerCancel={ letGo }
             onClick={ stop }
           >
-            <span className="idf-grip" aria-hidden="true">‹ ›</span>
+            <span className="idf-grip" aria-hidden="true"><Icon name="chevron-left" /><Icon name="chevron-right" /></span>
           </div>
         </div>
       </div>

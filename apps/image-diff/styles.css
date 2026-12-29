@@ -69,22 +69,26 @@ img.idf-slot-pic { will-change: transform; }
 }
 .image-viewer-layers > .idf-divider { position: absolute; top: 0; bottom: 0; width: 0; }
 .idf-divider .idf-real { width: 0; }
-.idf-line { position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: var(--nv-accent); box-shadow: 0 0 0 1px var(--nv-bg); }
+/* Slide's divider (John, 28 Dec 2026: "Quiet is the best"): a 1px grey line, and tags and a 32 knob in the island's
+   ground. The line, the tags and the knob keep the firm edge (--nv-border-strong): they sit on the picture, white or
+   near-black, not on the page. The knob has no shadow at rest ("remove the glow"): it lifts on hover only. The tags have none either. */
+.idf-line { position: absolute; top: 0; bottom: 0; left: -0.5px; width: 1px; background: var(--nv-border-strong); }
 .idf-tag {
   position: absolute;
   top: 8px;
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--nv-border-strong);
+  border-radius: 6px;
   background: var(--nv-bg);
   color: var(--nv-text);
   font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
+  font-weight: 500;
+  line-height: 18px;
   white-space: nowrap;
 }
 .idf-tag-before { right: 8px; }
 .idf-tag-after { left: 8px; }
-/* The grab area: 32 wide, the whole height; a grip in the middle says it moves. */
+/* The grab area: 32 wide, the whole height; a knob in the middle says it moves. */
 .idf-grab {
   position: absolute;
   top: 0;
@@ -93,8 +97,8 @@ img.idf-slot-pic { will-change: transform; }
   width: 32px;
   pointer-events: auto;
   touch-action: none;
-  cursor: ew-resize;
-  z-index: 1; /* its grip over the line */
+  cursor: col-resize;
+  z-index: 1; /* its knob over the line */
 }
 .idf-grip {
   position: absolute;
@@ -104,17 +108,36 @@ img.idf-slot-pic { will-change: transform; }
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   transform: translate(-50%, -50%);
-  border: 2px solid var(--nv-bg);
+  border: 1px solid var(--nv-border-strong);
   border-radius: 50%;
-  background: var(--nv-accent);
-  color: var(--nv-on-accent, #fff);
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1;
+  background: var(--nv-bg);
+  color: var(--nv-text);
   user-select: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+.idf-grip .icon { display: block; flex: none; width: 12px; height: 12px; margin: 0 -2px; }
+/* Hover: a lighter ground, a bright edge, lifted. */
+@media (hover: hover) {
+  .idf-grab:hover .idf-grip {
+    border-color: var(--nv-text);
+    background: var(--nv-surface-hover);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+/* Pressed, and while it is dragged (index.js sets data-dragging): the accent on its edge and marks, and a ring. */
+.idf-grab:is(:active, [data-dragging]) .idf-grip {
+  border-color: var(--nv-accent);
+  background: var(--nv-bg-deep);
+  color: var(--nv-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--nv-accent) 24%, transparent), 0 2px 12px rgba(0, 0, 0, 0.5);
+  transform: translate(-50%, -50%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .idf-grip { transition: none; }
 }
 .image-viewer-layers > .idf-box-at { position: absolute; pointer-events: none; }
 .idf-box { outline: 2px dashed rgb(255 0 200); outline-offset: 2px; }
@@ -201,7 +224,7 @@ img.idf-slot-pic { will-change: transform; }
     align-items: center;
     gap: 8px 16px;
     padding: 8px 12px;
-    border: 1px solid var(--nv-border-strong);
+    border: 1px solid var(--nv-border); /* as the bar, the strip and the mode switch (John, 28 Dec 2026: "too bright compared to other borders") */
     border-radius: 12px;
     background: var(--nv-bg);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
@@ -228,7 +251,7 @@ img.idf-slot-pic { will-change: transform; }
     max-width: calc(100% + 2px);
     max-height: 50vh;
     padding: 16px;
-    border: 1px solid var(--nv-border-strong);
+    border: 1px solid var(--nv-border);
     border-radius: 12px;
     background: var(--nv-bg);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
