@@ -48,7 +48,31 @@ export function pairsFrom(files) {
   }));
 }
 
-const pathOf = (f) => f.webkitRelativePath || f.name;
+// Where a file sits in the folder that was chosen: the file input's own path, or the one filesIn gives (idfPath).
+const pathOf = (f) => f.idfPath || f.webkitRelativePath || f.name;
+
+/**
+ * The files of a folder chosen with the browser's folder picker (showDirectoryPicker: a FileSystemDirectoryHandle), as
+ * the file input would list them, for readFolder: each with its path from the folder's name down (idfPath). Only
+ * pictures and set.json are asked for as files (a File here is a name, a size and a date: nothing of it is read until it
+ * is shown); anything else is only counted.
+ */
+export function filesIn(dir) {
+  const out = [];
+  const walk = (handle, path) => {
+    const it = handle.values(); const waits = []; const folders = [];
+    const next = () => it.next().then((r) => {
+      if (r.done) return null;
+      const h = r.value; const at = `${path}/${h.name}`;
+      if (h.kind === 'directory') folders.push([h, at]);
+      else if (IMAGE.test(h.name) || h.name === 'set.json') waits.push(h.getFile().then((file) => { file.idfPath = at; out.push(file); }, () => {}));
+      else out.push({ name: h.name, idfPath: at });
+      return next();
+    });
+    return next().then(() => Promise.all(waits)).then(() => folders.reduce((p, [h, at]) => p.then(() => walk(h, at)), Promise.resolve()));
+  };
+  return walk(dir, dir.name).then(() => out);
+}
 const pairOf = (key, title, b, a, more) => ({
   key, title,
   before: URL.createObjectURL(b), beforeName: b.name,

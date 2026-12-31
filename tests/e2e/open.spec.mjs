@@ -136,3 +136,54 @@ test('Open a Sheet Folder: pictures named …-before and …-after pair up; a fo
   await expect(page.locator('.image-viewer-caption')).toHaveText('raw-card');
   await expect(page.locator('.image-viewer-thumb')).toHaveCount(2);
 });
+
+// Where the browser has its own folder picker (showDirectoryPicker: Chrome, Edge) the button uses it; the picker's
+// window is the system's and cannot be driven, so here it is stood in for by a folder made in the page.
+const standIn = (page, how) => page.addInitScript((how) => {
+  window.idfAsked = [];
+  const dir = (name, kids) => ({ kind: 'directory', name, values: async function* values() { yield* kids; } });
+  const file = (name, url) => ({ kind: 'file', name, getFile: async () => { window.idfAsked.push(name); return new File([url ? await (await fetch(url)).blob() : 'x'], name); } });
+  window.showDirectoryPicker = async (options) => {
+    window.idfOptions = options;
+    if (how !== 'folder') throw new DOMException('no', how);
+    return dir('my-sheets', [
+      file('01-sheet.png', '/diff-sets/test-set/after/card.png'), file('notes.txt'),
+      dir('raw', [file('raw-card-before.png', '/diff-sets/test-set/before/card.png'), file('raw-card-after.png', '/diff-sets/test-set/after/card.png'),
+        dir('deep', [file('same-after.png', '/diff-sets/test-set/after/same.png'), file('same-before.png', '/diff-sets/test-set/before/same.png'), file('.DS_Store')])]),
+    ]);
+  };
+}, how);
+
+test('Open a Sheet Folder with the browser’s folder picker: read only, the folder walked, pictures alone asked for', async ({ page, errors }) => {
+  await standIn(page, 'folder');
+  await openEmpty(page, errors);
+  await page.getByRole('button', { name: 'Open a Sheet Folder' }).click();
+  await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
+  await expect(page.locator('.image-viewer-caption')).toHaveText('same'); // my-sheets/raw/deep/… sorts before my-sheets/raw/raw-…
+  await expect(page.locator('.image-viewer-thumb')).toHaveCount(2);
+  expect(await page.evaluate(() => window.idfOptions)).toEqual({ mode: 'read' });
+  expect((await page.evaluate(() => window.idfAsked)).sort()).toEqual(['01-sheet.png', 'raw-card-after.png', 'raw-card-before.png', 'same-after.png', 'same-before.png']);
+});
+
+test('the folder picker closed without a folder does nothing; a refusal says so in the middle of the page', async ({ page, errors }) => {
+  await standIn(page, 'AbortError');
+  await openEmpty(page, errors);
+  await page.getByRole('button', { name: 'Open a Sheet Folder' }).click();
+  await page.waitForTimeout(300);
+  await expect(page.locator(`${LAYERS} .callout`)).toHaveCount(1); // the set that is not there, from openEmpty: nothing new
+  await expect(page.locator(`${LAYERS} .callout`)).toContainText('Couldn’t open the set');
+  await page.evaluate(() => { const was = window.showDirectoryPicker; window.showDirectoryPicker = async () => { throw new DOMException('no', 'NotAllowedError'); }; window.idfWas = was; });
+  await page.getByRole('button', { name: 'Open a Sheet Folder' }).click();
+  await expect(page.locator(`${LAYERS} .idf-empty .callout`)).toContainText('The browser didn’t let this page read that folder');
+  await expect(page.getByRole('button', { name: 'Open a Sheet Folder' })).toBeVisible();
+});
+
+test('a browser with no folder picker: the button opens the file input’s folder chooser', async ({ page, errors }) => {
+  await page.addInitScript(() => { delete window.showDirectoryPicker; try { delete Window.prototype.showDirectoryPicker; } catch (e) { /* not there */ } });
+  await openEmpty(page, errors);
+  expect(await page.evaluate(() => typeof window.showDirectoryPicker)).toBe('undefined');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open a Sheet Folder' }).click()]);
+  expect(await chooser.element().evaluate((el) => el.webkitdirectory)).toBe(true);
+  await chooser.setFiles(path.join(SETS, 'test-set'));
+  await pairReady(page, 1);
+});

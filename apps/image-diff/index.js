@@ -3,7 +3,7 @@ import { Button, Callout, DropZone, Icon, ImageViewer, SegmentedControl, Slider,
 import '@nurvus/ui/themes/tokyo-neon.css';
 import './styles.css';
 import {
-  IMAGE, MEASURES, MODES, STEPS, autoGain, beforeFirst, compare, decode, nearestStep, paintDifference, paintHighlight, readFolder,
+  IMAGE, MEASURES, MODES, STEPS, autoGain, beforeFirst, compare, decode, filesIn, nearestStep, paintDifference, paintHighlight, readFolder,
 } from './diff';
 
 /**
@@ -195,6 +195,23 @@ export default function ImageDiff({ onClose }) {
     });
   };
 
+  // "Open a Sheet Folder". Where the browser has its folder picker (Chrome, Edge) that is used: it asks to let the page
+  // view the folder, where the file input's own question speaks of an upload, and nothing is uploaded (John, 31 Dec
+  // 2026). Elsewhere (Safari, Firefox) the file input. Both end in openFolder. Closing the picker does nothing.
+  const pickFolder = () => {
+    if (typeof window.showDirectoryPicker !== 'function') { folder.current.click(); return; }
+    let asked;
+    try { asked = window.showDirectoryPicker({ mode: 'read' }); } catch (e) { folder.current.click(); return; }
+    asked.then((dir) => filesIn(dir).then(openFolder)).catch((e) => {
+      if (e && e.name === 'AbortError') return;
+      const refused = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+      setError({
+        title: refused ? 'The browser didn’t let this page read that folder' : 'That folder couldn’t be read',
+        text: refused ? 'Its question was answered with no, or this page may not ask here. Press “Open a Sheet Folder” again and allow it; the pictures are only read, and stay in this browser.' : `${(e && e.message) || e}. Press “Open a Sheet Folder” again, or choose two pictures.`,
+      });
+    });
+  };
+
   // ?set=<folder>: <folder>/set.json, { title, pairs: [{ key, title, note, before, after, thumb }] }, its pictures beside
   // it. thumb (optional): a small copy of After for the strip, so opening a set doesn't load every full-size picture.
   useEffect(() => {
@@ -360,7 +377,7 @@ export default function ImageDiff({ onClose }) {
     <div key="slots" className="idf-slots">
       <Slot label="Before" pic={ sides.before } onFiles={ (files) => takeFiles('before', files) } />
       <Slot label="After" pic={ sides.after } onFiles={ (files) => takeFiles('after', files) } />
-      <Button type="secondary" size="small" icon="folder" htmlType="button" onClick={ () => folder.current.click() }>Open a Sheet Folder</Button>
+      <Button type="secondary" size="small" icon="folder" htmlType="button" onClick={ pickFolder }>Open a Sheet Folder</Button>
     </div>
   );
   const [setName, signIn] = splitTitle(setTitle);
@@ -450,7 +467,7 @@ export default function ImageDiff({ onClose }) {
               { errorEl }
               <div className="idf-empty-actions">
                 <Button type="primary" icon="image" htmlType="button" onClick={ () => two.current.click() }>Choose Two Pictures</Button>
-                <Button type="secondary" icon="folder" htmlType="button" onClick={ () => folder.current.click() }>Open a Sheet Folder</Button>
+                <Button type="secondary" icon="folder" htmlType="button" onClick={ pickFolder }>Open a Sheet Folder</Button>
               </div>
             </>
           ) }
