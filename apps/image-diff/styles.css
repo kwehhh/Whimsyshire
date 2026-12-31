@@ -258,3 +258,21 @@ img.idf-slot-pic { will-change: transform; }
   }
   .idf-island-box .idf-about { padding: 0; border: 0; border-radius: 0; background: none; gap: 8px; }
 }
+
+/* The strip's current picture. NURVUS marks it with a 2px edge in the text colour, flush on the picture: on a light
+   screenshot that edge is 1.05–1.23:1 against the picture beside it, so it read as no mark at all. Here: a 2px accent
+   ring with a 2px gap of the strip's ground (ring to gap 6.01:1, gap to the pictures 3.84:1 and up), and the other
+   pictures dimmed. A shadow, so nothing moves when the current one changes. */
+.idf .nurvus.image-viewer .image-viewer-strip { scroll-padding-inline: 16px; /* scrolled into view, the ring keeps the strip's own 16 beside it */ }
+.idf .nurvus.image-viewer .image-viewer-thumb[aria-current="true"] {
+  border-color: var(--nv-border);
+  box-shadow: 0 0 0 2px var(--nv-bg), 0 0 0 4px var(--nv-accent);
+}
+.idf .nurvus.image-viewer .image-viewer-thumb img { transition: opacity 0.15s ease; }
+.idf .nurvus.image-viewer .image-viewer-thumb:not([aria-current="true"]) img { opacity: 0.6; }
+.idf .nurvus.image-viewer .image-viewer-thumb:not([aria-current="true"]):is(:hover, :focus-visible) img { opacity: 1; }
+/* Keyboard focus is not the current mark: the text colour (13.45:1 on the strip), outside where the accent ring sits. */
+.idf .nurvus.image-viewer .image-viewer-thumb:focus-visible { outline: 2px solid var(--nv-text); outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .idf .nurvus.image-viewer .image-viewer-thumb img { transition: none; }
+}

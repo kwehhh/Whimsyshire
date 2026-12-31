@@ -39,6 +39,33 @@ test('a pair in the strip opens when pressed', async ({ page }) => {
   await pairReady(page, 5);
 });
 
+// The strip's current pair (John, 31 Dec 2026: "really hard to see what thumbnail is highlighted"): one mark, an accent
+// ring with a gap, the others dimmed; the mark is a shadow, so no picture in the strip moves when it changes.
+test('the strip marks the pair shown: one accent ring, the others dimmed, and nothing moves', async ({ page }) => {
+  await openSet(page);
+  const read = () => page.locator('.image-viewer-thumb').evaluateAll((ts) => ts.map((t) => {
+    const r = t.getBoundingClientRect();
+    return { current: t.getAttribute('aria-current') === 'true', ring: getComputedStyle(t).boxShadow, dim: getComputedStyle(t.querySelector('img')).opacity, at: [Math.round(r.x + t.parentElement.scrollLeft), r.y, r.width, r.height].join(' ') };
+  }));
+  const accent = await page.locator('.idf').evaluate((el) => { const p = document.createElement('i'); p.style.color = 'var(--nv-accent)'; el.append(p); const c = getComputedStyle(p).color; p.remove(); return c; });
+  const check = (list, at) => {
+    expect(list.map((t) => t.current)).toEqual(list.map((_, i) => i === at));
+    list.forEach((t, i) => {
+      if (i === at) { expect(t.ring).toContain(`${accent} 0px 0px 0px 4px`); expect(t.dim).toBe('1'); }
+      else { expect(t.ring).toBe('none'); expect(t.dim).toBe('0.6'); }
+    });
+  };
+  const first = await read();
+  check(first, 0);
+  await page.locator('.image-viewer-thumb').nth(4).click();
+  await pairReady(page, 5);
+  await page.mouse.move(8, 200); // off the strip: a picture under the pointer is not dimmed
+  await expect.poll(async () => (await read())[0].dim).toBe('0.6');
+  const then = await read();
+  check(then, 4);
+  expect(then.map((t) => t.at)).toEqual(first.map((t) => t.at));
+});
+
 test('a set that is not there says so', async ({ page, errors }) => {
   errors.allow(/404|Failed to load resource/);
   await page.goto('/?set=/diff-sets/no-such-set/');
