@@ -41,6 +41,10 @@ const isField = (el) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTA
 const hasFiles = (e) => !!e.dataTransfer && [...e.dataTransfer.types].indexOf('Files') > -1;
 const stop = (e) => e.stopPropagation();
 // Image Diff's own keys, for the viewer's Keys panel (?), after its own (← → the pair before or after, zoom, Esc).
+const NO_GUIDES = { x: [], y: [] };
+const readStore = (key, or) => { try { const v = JSON.parse(window.localStorage.getItem(key)); return v === null || typeof v !== typeof or ? or : v; } catch (e) { return or; } };
+const writeStore = (key, value) => { try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* private window, full: kept for this visit only */ } };
+
 const KEYS = [
   { keys: ['1'], does: 'Slide: Before on the left, After on the right' },
   { keys: ['2'], does: 'Fade: After over Before' },
@@ -121,6 +125,10 @@ export default function ImageDiff({ onClose }) {
   const [error, setError] = useState('');
   const [opening, setOpening] = useState(() => !!new URLSearchParams(window.location.search).get('set'));
   const [showPictures, setShowPictures] = useState(false);
+  // Rulers and guides (30 Dec 2026): NURVUS's, on the viewer. Before and After lie on top of each other, so one set of
+  // guides measures both; each pair keeps its own, here and in this browser (nothing is sent anywhere).
+  const [rulersShown, setRulersShown] = useState(() => readStore('idf-rulers', false) === true);
+  const [guideSets, setGuideSets] = useState(() => readStore('idf-guides', {}));
   const [, setMeasured] = useState(0);
   const pics = useRef(new Map()); // url → Promise of the decoded picture: only the pairs within NEAR of the one shown
   const diffs = useRef(new Map()); // "before url|after url" → its measure: the same pairs, and your own pictures' pair
@@ -391,6 +399,18 @@ export default function ImageDiff({ onClose }) {
 
   // --- The photo and its layers ----------------------------------------------------------------------------------------
 
+  // Whose guides: a pair of a set by the set and its key, your own pictures by their two names.
+  const guidesId = at > -1 && pairs[at] ? `${setTitle}/${pairs[at].key}` : sides.before && sides.after ? `own/${sides.before.name}|${sides.after.name}` : '';
+  const guides = (guidesId && guideSets[guidesId]) || NO_GUIDES;
+  const setGuides = useCallback((next) => {
+    if (!guidesId) return;
+    setGuideSets((all) => {
+      const now = { ...all };
+      if (next.x.length || next.y.length) now[guidesId] = next; else delete now[guidesId];
+      writeStore('idf-guides', now);
+      return now;
+    });
+  }, [guidesId]);
   const images = useMemo(() => {
     if (at > -1) return pairs.map((p) => ({ src: p.before, thumb: p.thumb || p.after, alt: `${p.title}: Before`, caption: p.title }));
     if (one) {
@@ -469,6 +489,11 @@ export default function ImageDiff({ onClose }) {
       <ImageViewer
         className={ !hasPhoto ? 'idf-viewer-empty' : showPictures && !wide ? 'idf-pictures-open' : undefined }
         keepZoom
+        rulers={ hasPhoto }
+        rulersShown={ rulersShown }
+        onRulersShownChange={ (on) => { setRulersShown(on); writeStore('idf-rulers', on); } }
+        guides={ guides }
+        onGuidesChange={ setGuides }
         images={ images }
         index={ at > -1 ? at : 0 }
         label="Image Diff"
