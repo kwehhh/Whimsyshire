@@ -172,6 +172,8 @@ img.idf-slot-pic { will-change: transform; }
   text-align: center;
 }
 .idf-empty > p { max-width: 32rem; line-height: 22px; }
+/* A message with nothing loaded (a set that could not be opened, files that are not pictures): here, not in the island. */
+.idf-empty > .nurvus.callout { box-sizing: border-box; max-width: 32rem; text-align: left; }
 .idf-empty-title { margin: 0; }
 .idf-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
 /* Nothing to count, zoom or page through yet: the bar keeps ? and ×. */
@@ -275,4 +277,17 @@ img.idf-slot-pic { will-change: transform; }
 .idf .nurvus.image-viewer .image-viewer-thumb:focus-visible { outline: 2px solid var(--nv-text); outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) {
   .idf .nurvus.image-viewer .image-viewer-thumb img { transition: none; }
+}
+
+/* With nothing loaded there is no island, no bar of controls and no caption (John, 31 Dec 2026: "we shouldn't need to
+   display the island.. and 'No pictures yet' message either"). They arrive with the pictures, in NURVUS's pop-in
+   (its keyframes and timing; from 96%, the island from its foot). */
+.idf .nurvus.image-viewer .image-viewer-controls {
+  --nurvus-pop-from: 0.96;
+  transform-origin: 50% 100%;
+  animation: nurvus-pop-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.idf .nurvus.image-viewer :is(.image-viewer-count, .image-viewer-caption) { animation: fade-in 0.18s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .idf .nurvus.image-viewer :is(.image-viewer-controls, .image-viewer-count, .image-viewer-caption) { animation: none; }
 }

@@ -417,17 +417,19 @@ export default function ImageDiff({ onClose }) {
       const caption = sides.before && sides.after ? `${sides.before.name} → ${sides.after.name}` : one.name;
       return [{ src: one.url, thumb: (sides.after || one).url, alt: `${one.name}: ${sides.before ? 'Before' : 'After'}`, caption }];
     }
-    return [{ src: wide ? BLANK_WIDE : BLANK_TALL, alt: 'No pictures yet', caption: opening ? 'Opening the set' : 'No pictures yet' }];
-  }, [at, pairs, sides, one, wide, opening]);
+    // Nothing loaded: no caption in the bar (the middle of the page says what to do; John, 31 Dec 2026).
+    return [{ src: wide ? BLANK_WIDE : BLANK_TALL, alt: 'No pictures yet' }];
+  }, [at, pairs, sides, one, wide]);
   const bw = sides.before ? sides.before.w : 1; const bh = sides.before ? sides.before.h : 1;
   const layers = !hasPhoto ? (
     <div key="empty" className="idf-empty-layer" ref={ wheelOff } onPointerDown={ stop } onPointerMove={ stop } onPointerUp={ stop } onClick={ stop }>
       <DropZone className="idf-empty-zone" label="Drop two pictures: Before and After" accept="image/*" onDrop={ (files) => takeFiles('auto', files) }>
         <div className="idf-empty">
-          <Title level={ 2 } className="idf-empty-title">{ opening ? 'Opening the set' : 'Two pictures, on top of each other' }</Title>
+          <div aria-live="polite"><Title level={ 2 } className="idf-empty-title">{ opening ? 'Opening the set' : 'Two pictures, on top of each other' }</Title></div>
           { opening ? null : (
             <>
               <Text as="p" tone="muted">Drop two here (one named “before” is Before), choose them, or open a sheet folder with before/ and after/ inside. Nothing leaves this browser.</Text>
+              { errorEl }
               <div className="idf-empty-actions">
                 <Button type="primary" icon="image" htmlType="button" onClick={ () => two.current.click() }>Choose Two Pictures</Button>
                 <Button type="secondary" icon="folder" htmlType="button" onClick={ () => folder.current.click() }>Open a Sheet Folder</Button>
@@ -503,7 +505,7 @@ export default function ImageDiff({ onClose }) {
         clickZoom="actual"
         onIndexChange={ (i) => { if (at > -1) go(pairs, i); } }
         onClose={ close }
-        controls={ bar }
+        controls={ hasPhoto ? bar : null } // nothing loaded: no island and no bar of controls, there is nothing to control
         minimapPlacement={ wide ? 'top-right' : 'bottom-right' } // John, 21 Dec 2026: top right on a big window; on a phone "can you make it bottom right"
       >
         { layers }

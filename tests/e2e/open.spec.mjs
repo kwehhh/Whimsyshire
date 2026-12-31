@@ -1,6 +1,6 @@
 // Opening a review set (?set=<folder>), moving through its pairs, and what is loaded when (commit ecc08de: the strip
 // draws the set's small copies; only the pair shown and its neighbours are fetched in full).
-import { test, expect, PAIRS, openSet, pairReady, picturesAsked } from '../support/test.mjs';
+import { test, expect, PAIRS, LAYERS, openSet, pairReady, picturesAsked } from '../support/test.mjs';
 
 const full = (asked) => [...new Set(asked.filter((a) => !a.startsWith('thumbs/')).map((a) => a.split('/')[1].replace('.png', '')))].sort();
 
@@ -69,5 +69,19 @@ test('the strip marks the pair shown: one accent ring, the others dimmed, and no
 test('a set that is not there says so', async ({ page, errors }) => {
   errors.allow(/404|Failed to load resource/);
   await page.goto('/?set=/diff-sets/no-such-set/');
-  await expect(page.getByText(/Couldn’t open the set/)).toBeVisible();
+  await expect(page.locator(`${LAYERS} .idf-empty`).getByText(/Couldn’t open the set/)).toBeVisible(); // in the middle of the page
+});
+
+// Nothing loaded (John, 31 Dec 2026: "we shouldn't need to display the island.. and 'No pictures yet' message either").
+test('with nothing loaded there is no island, no bar of controls and no caption; they come with the pictures', async ({ page, errors }) => {
+  errors.allow(/404|Failed to load resource/);
+  await page.goto('/?set=/diff-sets/no-such-set/');
+  await expect(page.getByRole('button', { name: 'Choose Two Pictures' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open a Sheet Folder' })).toBeVisible();
+  await expect(page.locator('.image-viewer-controls')).toHaveCount(0);
+  await expect(page.locator('.image-viewer-caption')).toHaveCount(0);
+  await expect(page.getByText('No pictures yet')).toHaveCount(0);
+  await openSet(page);
+  await expect(page.locator('.image-viewer-controls')).toBeVisible();
+  await expect(page.locator('.image-viewer-caption')).toBeVisible();
 });
