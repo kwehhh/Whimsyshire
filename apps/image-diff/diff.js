@@ -48,6 +48,71 @@ export function pairsFrom(files) {
   }));
 }
 
+const pathOf = (f) => f.webkitRelativePath || f.name;
+const pairOf = (key, title, b, a, more) => ({
+  key, title,
+  before: URL.createObjectURL(b), beforeName: b.name,
+  after: URL.createObjectURL(a), afterName: a.name,
+  ...more,
+});
+
+/**
+ * Pairs by name, in one folder: two pictures whose names differ only by the word "before" / "after" (a word of its own:
+ * list-before.png with list-after.png, 170-before-menu.png with 170-after-menu.png; not "afterwards.png"). The pair is
+ * named by what the two share (Before.png and After.png: by their folder).
+ */
+export function pairsByName(files) {
+  const WORD = /(^|[^a-z])(before|after)(?![a-z])/gi;
+  const before = new Map(); const after = new Map();
+  [...files].filter((f) => IMAGE.test(f.name)).forEach((f) => {
+    const path = pathOf(f); const cut = path.lastIndexOf('/') + 1;
+    const name = path.slice(cut); let last = null; let m;
+    WORD.lastIndex = 0;
+    while ((m = WORD.exec(name))) last = m; // the last such word in the name
+    if (!last) return;
+    const at = last.index + last[1].length;
+    const key = `${path.slice(0, cut)}${name.slice(0, at)}*${name.slice(at + last[2].length)}`;
+    (last[2].toLowerCase() === 'before' ? before : after).set(key, f);
+  });
+  const tidy = (key) => key.slice(key.lastIndexOf('/') + 1).replace(/\.[a-z0-9]+$/i, '').replace(/[-_. ]*\*[-_. ]*/, (s, i, all) => (i === 0 || i + s.length === all.length ? '' : '-'));
+  return [...before.keys()].filter((k) => after.has(k)).sort().map((k) => pairOf(k, tidy(k) || k.split('/').slice(-2, -1)[0] || 'Before and After', before.get(k), after.get(k)));
+}
+
+/**
+ * A folder you chose, read three ways, the first that gives pairs: a review set (a set.json and its pictures, as ?set=
+ * opens), before/ and after/ folders (pairsFrom), names alike but for "before" / "after" (pairsByName). Resolves
+ * { name, pairs, title, how, pictures }; with no pairs, `how` is '' and `pictures` says how many pictures were seen.
+ */
+export function readFolder(files) {
+  const list = [...files];
+  const name = list.length ? pathOf(list[0]).split('/')[0] : '';
+  const pictures = list.filter((f) => IMAGE.test(f.name)).length;
+  const rest = () => {
+    const byFolder = pairsFrom(list);
+    if (byFolder.length) return { name, pairs: byFolder, title: name, how: 'folders', pictures };
+    const byName = pairsByName(list);
+    return { name, pairs: byName, title: name, how: byName.length ? 'names' : '', pictures };
+  };
+  // Every set.json in the folder, by path: one set keeps its own title; several are one list under the folder's name.
+  const sets = list.filter((f) => f.name === 'set.json').sort((a, b) => pathOf(a).localeCompare(pathOf(b)));
+  if (!sets.length) return Promise.resolve(rest());
+  const byPath = new Map(list.map((f) => [pathOf(f), f]));
+  const text = (f) => new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => resolve(''); r.readAsText(f); });
+  return Promise.all(sets.map((f) => text(f).then((json) => {
+    const dir = pathOf(f).replace(/set\.json$/, '');
+    let set; try { set = JSON.parse(json); } catch (err) { return { title: '', pairs: [] }; }
+    const pairs = (set && Array.isArray(set.pairs) ? set.pairs : []).map((p) => {
+      const b = byPath.get(dir + p.before); const a = byPath.get(dir + p.after); const small = p.thumb ? byPath.get(dir + p.thumb) : null;
+      return b && a ? pairOf(dir + p.key, p.title || p.key, b, a, { note: p.note, thumb: small ? URL.createObjectURL(small) : undefined }) : null;
+    }).filter(Boolean);
+    return { title: set.title, pairs };
+  }))).then((read) => {
+    const got = read.filter((r) => r.pairs.length);
+    const pairs = got.reduce((all, r) => all.concat(r.pairs), []);
+    return pairs.length ? { name, pairs, title: (got.length === 1 && got[0].title) || name, how: 'set', pictures } : rest();
+  });
+}
+
 /** How far each colour moved per pixel, the most any moved, how many changed, and the box round all of them. */
 export function compare(a, b) {
   const w = Math.max(a.w, b.w); const h = Math.max(a.h, b.h);

@@ -43,6 +43,44 @@ test('a sheet folder: before/x pairs with after/x at any depth; pictures only; a
   ]);
 });
 
+// A folder with no before/ and after/ inside (John's Desktop folders, 31 Dec 2026: sheets at the top, shots in raw/).
+test('pairs by name: two pictures in one folder named alike but for the word before / after', async ({ page }) => {
+  const pairs = await page.evaluate(() => {
+    const f = (p) => { const file = new File(['x'], p.split('/').pop()); Object.defineProperty(file, 'webkitRelativePath', { value: p }); return file; };
+    const files = ['d/04-sheet.png', 'd/raw/raw-12-list-before.png', 'd/raw/raw-12-list-after.png', 'd/raw/170-after-menu.png', 'd/raw/170-before-menu.png',
+      'd/raw/Before.PNG', 'd/raw/After.PNG', 'd/raw/afterwards.png', 'd/raw/beforehand.png', 'd/raw/only-before.png', 'd/raw/x-before.txt', 'd/raw/x-after.txt',
+      'd/a/shot-before.png', 'd/b/shot-after.png'].map(f);
+    return D.pairsByName(files).map((p) => [p.title, p.beforeName, p.afterName]);
+  });
+  expect(pairs).toEqual([
+    ['raw', 'Before.PNG', 'After.PNG'],
+    ['170-menu', '170-before-menu.png', '170-after-menu.png'],
+    ['raw-12-list', 'raw-12-list-before.png', 'raw-12-list-after.png'],
+  ]);
+});
+
+test('a folder is read as a set (set.json), else before/ and after/ folders, else by name; none: how many pictures it had', async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const f = (p, body = 'x') => { const file = new File([body], p.split('/').pop()); Object.defineProperty(file, 'webkitRelativePath', { value: p }); return file; };
+    const set = JSON.stringify({ title: 'My set', pairs: [{ key: 'one', title: 'One', note: 'n', before: 'one-b.png', after: 'one-a.png' }, { key: 'gone', before: 'no.png', after: 'no2.png' }] });
+    const brief = (x) => ({ name: x.name, how: x.how, title: x.title, pictures: x.pictures, pairs: x.pairs.map((p) => [p.title, p.beforeName, p.afterName, p.note || '']) });
+    return {
+      set: brief(await D.readFolder([f('s/set.json', set), f('s/one-b.png'), f('s/one-a.png'), f('s/x-before.png'), f('s/x-after.png')])),
+      sets: brief(await D.readFolder([f('top/b/set.json', set), f('top/b/one-b.png'), f('top/b/one-a.png'), f('top/a/set.json', set), f('top/a/one-b.png'), f('top/a/one-a.png')])),
+      badSet: brief(await D.readFolder([f('s/set.json', 'not json'), f('s/x-before.png'), f('s/x-after.png')])),
+      folders: brief(await D.readFolder([f('f/before/a.png'), f('f/after/a.png'), f('f/x-before.png'), f('f/x-after.png')])),
+      names: brief(await D.readFolder([f('n/raw/x-before.png'), f('n/raw/x-after.png'), f('n/01-sheet.png')])),
+      none: brief(await D.readFolder([f('z/01-sheet.png'), f('z/raw/shot.png'), f('z/notes.txt')])),
+    };
+  });
+  expect(r.set).toEqual({ name: 's', how: 'set', title: 'My set', pictures: 4, pairs: [['One', 'one-b.png', 'one-a.png', 'n']] });
+  expect(r.sets).toEqual({ name: 'top', how: 'set', title: 'top', pictures: 4, pairs: [['One', 'one-b.png', 'one-a.png', 'n'], ['One', 'one-b.png', 'one-a.png', 'n']] });
+  expect(r.badSet).toEqual({ name: 's', how: 'names', title: 's', pictures: 2, pairs: [['x', 'x-before.png', 'x-after.png', '']] });
+  expect(r.folders).toEqual({ name: 'f', how: 'folders', title: 'f', pictures: 4, pairs: [['a.png', 'a.png', 'a.png', '']] });
+  expect(r.names).toEqual({ name: 'n', how: 'names', title: 'n', pictures: 3, pairs: [['x', 'x-before.png', 'x-after.png', '']] });
+  expect(r.none).toEqual({ name: 'z', how: '', title: 'z', pictures: 2, pairs: [] });
+});
+
 test('a file that is not a picture is turned down by name', async ({ page }) => {
   const message = await page.evaluate(() => D.decode(URL.createObjectURL(new Blob(['not a picture'], { type: 'image/png' })), 'notes.png').then(() => 'decoded', (e) => e.message));
   expect(message).toBe('notes.png is not a picture this browser can read');

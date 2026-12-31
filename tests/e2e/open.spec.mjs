@@ -1,6 +1,9 @@
 // Opening a review set (?set=<folder>), moving through its pairs, and what is loaded when (commit ecc08de: the strip
 // draws the set's small copies; only the pair shown and its neighbours are fetched in full).
+import fs from 'node:fs';
+import path from 'node:path';
 import { test, expect, PAIRS, LAYERS, openSet, pairReady, picturesAsked } from '../support/test.mjs';
+import { SETS, CACHE } from '../support/fixtures.mjs';
 
 const SET_NAME = '/diff-sets/test-set';
 const full = (asked) => [...new Set(asked.filter((a) => !a.startsWith('thumbs/')).map((a) => a.split('/')[1].replace('.png', '')))].sort();
@@ -98,4 +101,38 @@ test('with nothing loaded there is no island, no bar of controls and no caption;
   await openSet(page);
   await expect(page.locator('.image-viewer-controls')).toBeVisible();
   await expect(page.locator('.image-viewer-caption')).toBeVisible();
+});
+
+// Open a Sheet Folder (John, 31 Dec 2026: "doesn't work for me"): the folder goes in through the button's own input.
+const openEmpty = async (page, errors) => { errors.allow(/404|Failed to load resource/); await page.goto('/?set=/diff-sets/no-such-set/'); await expect(page.getByRole('button', { name: 'Open a Sheet Folder' })).toBeVisible(); };
+
+test('Open a Sheet Folder: a folder with a set.json opens as that set', async ({ page, errors }) => {
+  await openEmpty(page, errors);
+  await page.locator('input[webkitdirectory]').setInputFiles(path.join(SETS, 'test-set'));
+  await pairReady(page, 1);
+  await expect(page.locator('.image-viewer-thumb')).toHaveCount(PAIRS.length);
+  await expect(page.locator(`${LAYERS} .callout`)).toHaveCount(0);
+});
+
+test('Open a Sheet Folder: pictures named …-before and …-after pair up; a folder with no pairs says what it had and what a pair is', async ({ page, errors }) => {
+  const from = path.join(SETS, 'test-set');
+  const named = path.join(CACHE, 'folders', 'named'); const none = path.join(CACHE, 'folders', 'none');
+  for (const d of [named, none]) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(path.join(d, 'raw'), { recursive: true }); }
+  fs.copyFileSync(path.join(from, 'before', 'card.png'), path.join(named, 'raw', 'raw-card-before.png'));
+  fs.copyFileSync(path.join(from, 'after', 'card.png'), path.join(named, 'raw', 'raw-card-after.png'));
+  fs.copyFileSync(path.join(from, 'before', 'same.png'), path.join(named, 'raw', 'raw-same-before.png'));
+  fs.copyFileSync(path.join(from, 'after', 'same.png'), path.join(named, 'raw', 'raw-same-after.png'));
+  fs.copyFileSync(path.join(from, 'after', 'card.png'), path.join(named, '01-sheet.png'));
+  fs.copyFileSync(path.join(from, 'after', 'card.png'), path.join(none, '01-sheet.png'));
+  fs.copyFileSync(path.join(from, 'after', 'same.png'), path.join(none, 'raw', 'shot.png'));
+  await openEmpty(page, errors);
+  await page.locator('input[webkitdirectory]').setInputFiles(none);
+  const said = page.locator(`${LAYERS} .idf-empty .callout`);
+  await expect(said).toContainText('No pairs found in “none”');
+  await expect(said).toContainText('It has 2 pictures');
+  await expect(said).toContainText('list-before.png, list-after.png');
+  await page.locator('input[webkitdirectory]').setInputFiles(named);
+  await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
+  await expect(page.locator('.image-viewer-caption')).toHaveText('raw-card');
+  await expect(page.locator('.image-viewer-thumb')).toHaveCount(2);
 });

@@ -3,7 +3,7 @@ import { Button, Callout, DropZone, Icon, ImageViewer, SegmentedControl, Slider,
 import '@nurvus/ui/themes/tokyo-neon.css';
 import './styles.css';
 import {
-  IMAGE, MEASURES, MODES, STEPS, autoGain, beforeFirst, compare, decode, nearestStep, paintDifference, paintHighlight, pairsFrom,
+  IMAGE, MEASURES, MODES, STEPS, autoGain, beforeFirst, compare, decode, nearestStep, paintDifference, paintHighlight, readFolder,
 } from './diff';
 
 /**
@@ -179,10 +179,20 @@ export default function ImageDiff({ onClose }) {
     take(side === 'auto' ? (sides.before ? 'after' : 'before') : side, list[0]);
   };
 
+  // A folder of yours (John, 31 Dec 2026: "Open a Sheet Folder doesn't work for me": his folders have no before/ and
+  // after/ inside; their pictures are named …-before and …-after, or sit beside a set.json). See readFolder.
   const openFolder = (files) => {
-    const found = pairsFrom(files);
-    if (!found.length) { setError('No pairs found: the folder needs before/ and after/ folders with the same file names inside.'); return; }
-    setSetTitle('Your folder'); setPairs(found); go(found, 0);
+    if (!files.length) { setError({ title: 'That folder came in empty', text: 'The browser passed on no files from it. Choose a folder with pictures inside.' }); return; }
+    readFolder(files).then((found) => {
+      if (!found.pairs.length) {
+        setError({
+          title: `No pairs found in “${found.name}”`,
+          text: `It has ${found.pictures === 1 ? '1 picture' : `${found.pictures.toLocaleString()} pictures`} (${files.length.toLocaleString()} files), and none of them pair up. A pair is one of: two pictures named alike but for “before” and “after” (list-before.png, list-after.png); the same file name in a before/ and an after/ folder; or the pictures a set.json lists.`,
+        });
+        return;
+      }
+      setSetTitle(found.title); setPairs(found.pairs); go(found.pairs, 0);
+    });
   };
 
   // ?set=<folder>: <folder>/set.json, { title, pairs: [{ key, title, note, before, after, thumb }] }, its pictures beside
@@ -436,7 +446,7 @@ export default function ImageDiff({ onClose }) {
           <div aria-live="polite"><Title level={ 2 } className="idf-empty-title">{ opening ? 'Opening the set' : 'Two pictures, on top of each other' }</Title></div>
           { opening ? null : (
             <>
-              <Text as="p" tone="muted">Drop two here (one named “before” is Before), choose them, or open a sheet folder with before/ and after/ inside. Nothing leaves this browser.</Text>
+              <Text as="p" tone="muted">Drop two here (one named “before” is Before), choose them, or open a folder of pairs: pictures named alike but for “before” and “after”, before/ and after/ folders, or a set.json. Nothing leaves this browser.</Text>
               { errorEl }
               <div className="idf-empty-actions">
                 <Button type="primary" icon="image" htmlType="button" onClick={ () => two.current.click() }>Choose Two Pictures</Button>
@@ -495,7 +505,7 @@ export default function ImageDiff({ onClose }) {
   return (
     <div className="idf" data-theme="tokyo-neon" ref={ root }>
       <input ref={ two } type="file" accept="image/*" multiple hidden onChange={ (e) => { if (e.target.files.length) takeFiles('auto', e.target.files); e.target.value = ''; } } />
-      <input ref={ folder } type="file" hidden webkitdirectory="" multiple onChange={ (e) => { openFolder(e.target.files); e.target.value = ''; } } />
+      <input ref={ folder } type="file" hidden webkitdirectory="" multiple onChange={ (e) => { openFolder([...e.target.files]); e.target.value = ''; } } />
       <ImageViewer
         className={ !hasPhoto ? 'idf-viewer-empty' : showPictures && !wide ? 'idf-pictures-open' : undefined }
         keepZoom
