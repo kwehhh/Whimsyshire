@@ -188,13 +188,20 @@ export default function ImageDiff({ onClose }) {
   // ?set=<folder>: <folder>/set.json, { title, pairs: [{ key, title, note, before, after, thumb }] }, its pictures beside
   // it. thumb (optional): a small copy of After for the strip, so opening a set doesn't load every full-size picture.
   useEffect(() => {
-    const where = new URLSearchParams(window.location.search).get('set');
-    if (!where) return;
+    // The name as asked for, less the spaces round it (a link pasted with a space after it); nothing else is guessed. A
+    // set that cannot be opened is named as it was asked for, in quotes, so a stray character at its end can be seen.
+    const where = (new URLSearchParams(window.location.search).get('set') || '').trim();
+    if (!where) { setOpening(false); return; }
     const base = where.replace(/\/?$/, '/');
-    fetch(`${base}set.json`).then((r) => { if (!r.ok) throw new Error(`set.json: ${r.status}`); return r.json(); }).then((set) => {
+    const fail = (why) => { setOpening(false); setError({ title: `Couldn’t open the set “${where}”`, text: `${why} Check the name after ?set= in the address bar, or choose pictures here.` }); };
+    fetch(`${base}set.json`).then((r) => {
+      if (!r.ok) { const e = new Error(r.status === 404 ? 'No set with that name was found (404: it has no set.json).' : `Its set.json answered ${r.status}.`); e.said = true; throw e; }
+      return r.json().catch(() => { const e = new Error('No set with that name was found (what answered is not a set.json).'); e.said = true; throw e; });
+    }).then((set) => {
+      if (!set || !Array.isArray(set.pairs) || !set.pairs.length) { const e = new Error('Its set.json lists no pairs.'); e.said = true; throw e; }
       const list = set.pairs.map((p) => ({ key: p.key, title: p.title || p.key, note: p.note, before: base + p.before, after: base + p.after, thumb: p.thumb ? base + p.thumb : undefined, beforeName: p.before, afterName: p.after }));
       setSetTitle(set.title || where); setPairs(list); setOpening(false); if (list.length) go(list, 0);
-    }).catch((e) => { setOpening(false); setError(`Couldn’t open the set ${where}: ${e.message}`); });
+    }).catch((e) => fail(e.said ? e.message : `It could not be reached (${e.message}).`));
   }, [go]);
 
   const both = !!(sides.before && sides.after);
@@ -337,7 +344,8 @@ export default function ImageDiff({ onClose }) {
   const modes = <SegmentedControl key="modes" size="small" label="Compare by" value={ mode } options={ MODES } onChange={ (v) => setMode(v) } />;
   const stats = statsText({ mode, diff, sides, ready: sides.at === at && !!(sides.before || sides.after) });
   const shown = at > -1 ? pairs[at] : null;
-  const errorEl = error ? <Callout key="error" tone="warning" onDismiss={ () => setError('') }>{ error }</Callout> : null;
+  // A message: a line, or { title, text } (a set that could not be opened).
+  const errorEl = error ? <Callout key="error" tone="warning" title={ error.title } onDismiss={ () => setError('') }>{ error.text || error }</Callout> : null;
   const slots = (
     <div key="slots" className="idf-slots">
       <Slot label="Before" pic={ sides.before } onFiles={ (files) => takeFiles('before', files) } />

@@ -2,6 +2,7 @@
 // draws the set's small copies; only the pair shown and its neighbours are fetched in full).
 import { test, expect, PAIRS, LAYERS, openSet, pairReady, picturesAsked } from '../support/test.mjs';
 
+const SET_NAME = '/diff-sets/test-set';
 const full = (asked) => [...new Set(asked.filter((a) => !a.startsWith('thumbs/')).map((a) => a.split('/')[1].replace('.png', '')))].sort();
 
 test('a set opens on its first pair, with its title and every pair in the strip', async ({ page }) => {
@@ -69,7 +70,20 @@ test('the strip marks the pair shown: one accent ring, the others dimmed, and no
 test('a set that is not there says so', async ({ page, errors }) => {
   errors.allow(/404|Failed to load resource/);
   await page.goto('/?set=/diff-sets/no-such-set/');
-  await expect(page.locator(`${LAYERS} .idf-empty`).getByText(/Couldn’t open the set/)).toBeVisible(); // in the middle of the page
+  const said = page.locator(`${LAYERS} .idf-empty .callout`); // in the middle of the page
+  await expect(said).toContainText('Couldn’t open the set “/diff-sets/no-such-set/”');
+  await expect(said).toContainText('No set with that name was found');
+  await expect(page.getByRole('button', { name: 'Choose Two Pictures' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open a Sheet Folder' })).toBeVisible();
+});
+
+// A link pasted with something after it (John, 31 Dec 2026: "?set=…r86 (" landed on the empty page).
+test('a set name with a stray character at its end is named as asked for, in quotes; spaces round a name are left off', async ({ page, errors }) => {
+  errors.allow(/404|Failed to load resource/);
+  await page.goto(`/?set=${encodeURIComponent(`${SET_NAME} (`)}`);
+  await expect(page.locator(`${LAYERS} .idf-empty .callout`)).toContainText(`Couldn’t open the set “${SET_NAME} (”`);
+  await page.goto(`/?set=${encodeURIComponent(`  ${SET_NAME}  `)}`);
+  await pairReady(page, 1);
 });
 
 // Nothing loaded (John, 31 Dec 2026: "we shouldn't need to display the island.. and 'No pictures yet' message either").
